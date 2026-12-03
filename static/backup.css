@@ -1,0 +1,72 @@
+/* 系统设置「备份与恢复」（static/backup.js，2026-11-30）；弹窗外层沿用 .cd-modal / .cd-modal-box，颜色跟主题变量 */
+.bk-card .widget-b{padding-top:2px}
+.bk-intro{font-size:13px;color:var(--muted);line-height:1.6;margin:0 0 10px}
+.bk-acts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.bk-auto{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.bk-auto-t{flex:1;min-width:0;font-size:13px;line-height:1.5}
+.bk-auto-t small{display:block;color:var(--muted);font-size:11.5px}
+.bk-err{margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(220,38,38,.1);color:#b91c1c;font-size:12.5px;line-height:1.5;word-break:break-all}
+[data-theme=dark] .bk-err{color:#fca5a5;background:rgba(220,38,38,.18)}
+.bk-ok{font-size:12px;color:var(--muted);margin:2px 0 8px}
+.bk-run{font-size:12.5px;color:var(--brand);margin:6px 0}
+.bk-hist-h{font-size:13px;font-weight:600;margin:12px 0 4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.bk-hist-h small{font-weight:400;color:var(--muted);font-size:11.5px}
+.bk-empty{font-size:13px;color:var(--faint);padding:8px 0}
+.bk-list{max-height:360px;overflow:auto;-webkit-overflow-scrolling:touch}
+.bk-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);min-width:0}
+.bk-main{flex:1 1 auto;min-width:0}
+.bk-nm{font-size:13px;font-weight:600;display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+.bk-sub{font-size:11.5px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk-tag{display:inline-block;font-size:10.5px;font-weight:500;line-height:1;padding:3px 6px;border-radius:6px;border:1px solid var(--line);color:var(--muted)}
+.bk-tag.t-auto{border-color:#0f766e;color:#0f766e}.bk-tag.t-pre-restore{border-color:#d97706;color:#b45309}.bk-tag.t-agent{border-color:#7c3aed;color:#6d28d9}
+.bk-tag.sec,.bk-tag.bad{border-color:#dc2626;color:#b91c1c}
+[data-theme=dark] .bk-tag.t-auto{color:#5eead4}[data-theme=dark] .bk-tag.t-pre-restore{color:#fbbf24}[data-theme=dark] .bk-tag.t-agent{color:#c4b5fd}
+[data-theme=dark] .bk-tag.sec,[data-theme=dark] .bk-tag.bad{color:#fca5a5}
+.bk-ops{display:flex;gap:6px;flex:0 0 auto}
+.bk-card a.bk-b,.bk-box a.bk-b{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:6px 11px;font-size:12.5px;text-decoration:none;line-height:1.2}
+.bk-card a.bk-b:hover,.bk-box a.bk-b:hover{border-color:var(--brand);color:var(--brand)}
+.bk-card button.bk-del:not(.btn){color:var(--up)}
+/* 弹窗 */
+.bk-modal .cd-modal-box.bk-box{width:min(560px,96vw);max-height:88vh;overflow:auto;box-sizing:border-box;-webkit-overflow-scrolling:touch}
+.bk-box button:not(.btn){border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;height:34px;padding:0 12px;cursor:pointer;font:inherit;font-size:13px}
+.bk-box button:not(.btn):hover{border-color:var(--brand);color:var(--brand)}
+.bk-box .btn[disabled]{opacity:.45;cursor:not-allowed}
+.bk-box .btn.bk-danger{background:#dc2626;color:#fff}
+.bk-cats{display:flex;flex-direction:column;gap:2px;margin:6px 0}
+.bk-cat{display:flex;gap:10px;align-items:flex-start;padding:7px 4px;border-radius:8px;cursor:pointer}
+.bk-cat:hover{background:var(--panel2)}
+.bk-cat input{margin-top:3px;flex:0 0 auto;width:16px;height:16px}
+.bk-cat span{display:flex;flex-direction:column;min-width:0}
+.bk-cat b{font-size:13.5px;font-weight:600}
+.bk-cat small{font-size:11.5px;color:var(--muted);line-height:1.45;word-break:break-all}
+.bk-opt{border-top:1px dashed var(--line);border-radius:0;margin-top:4px;padding-top:9px}
+.bk-sec b{color:#b91c1c}[data-theme=dark] .bk-sec b{color:#fca5a5}
+.bk-warn{margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--warn-soft,rgba(245,158,11,.14));font-size:12.5px;line-height:1.55;color:var(--text)}
+.bk-note{margin:8px 0;font-size:12.5px;line-height:1.55;color:var(--muted)}
+.bk-sub2{font-size:12.5px;color:var(--muted);margin-top:8px}
+.bk-over{margin:8px 0;padding-left:20px;font-size:13px;line-height:1.6}
+.bk-over li{margin:3px 0}
+.bk-ack{display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0 0;cursor:pointer}
+.bk-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+.bk-prog{margin:12px 0 4px}
+.bk-bar{height:8px;border-radius:999px;background:var(--panel2);overflow:hidden;border:1px solid var(--line)}
+.bk-bar i{display:block;height:100%;background:var(--brand);transition:width .2s}
+.bk-bar i.ind{width:40%!important;animation:bkInd 1.1s ease-in-out infinite}
+@keyframes bkInd{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+.bk-pmsg{font-size:12.5px;color:var(--muted);margin-top:8px;word-break:break-all}
+.bk-done{font-size:13px;line-height:1.6;word-break:break-all}
+.bk-row2{display:flex;align-items:center;gap:8px;font-size:13px;margin:8px 0;cursor:pointer}
+.bk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:8px 0}
+.bk-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.bk-grid label[hidden]{display:none}
+.bk-grid select,.bk-grid input{height:34px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit;font-size:13px;padding:0 8px;min-width:0}
+@media (max-width:860px){
+  /* 手机底栏在外层页面、盖在 iframe 上面：弹窗上下各留 80px，底部按钮不被挡 */
+  .bk-modal .cd-modal-box.bk-box{max-height:calc(100vh - 160px - env(safe-area-inset-bottom))}
+}
+@media (max-width:600px){
+  .bk-row{flex-wrap:wrap}
+  .bk-ops{width:100%;justify-content:flex-end}
+  .bk-acts .btn,.bk-acts button{flex:1 1 auto}
+}
+/* 有壁纸（body.has-bg 毛玻璃）时弹窗几乎不透明，后面的按钮字不透上来（同聊天页 .dlg 的做法） */

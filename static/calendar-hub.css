@@ -1,0 +1,18 @@
+/* 首页日历「日程汇总」（2026-11-28） */
+#calTable td.cal-pick{padding-bottom:6px}
+.cal-hub-dots{position:absolute;left:0;right:0;bottom:2px;display:flex;justify-content:center;gap:2px;pointer-events:none;line-height:0}
+.cal-hub-dots i{display:block;width:5px;height:5px;border-radius:50%;box-shadow:0 0 0 1px var(--panel)}
+.cal td.today .cal-hub-dots i{box-shadow:0 0 0 1px rgba(255,255,255,.9)}
+.cal-hub-legend{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 2px 0;font-size:10.5px;color:var(--faint)}
+.cal-hub-legend[hidden]{display:none}
+.cal-hub-legend span{display:inline-flex;align-items:center;gap:4px}
+.cal-hub-legend i,.cal-hub-item>i{display:inline-block;width:7px;height:7px;border-radius:50%;flex:none}
+.cal-hub-list[hidden]{display:none}
+.cal-hub-list{display:grid;gap:4px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.cal-hub-h{font-size:11px;color:var(--faint);font-weight:600}
+.cal-hub-item{display:flex;align-items:center;gap:8px;padding:7px 8px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);text-decoration:none;min-width:0}
+a.cal-hub-item:hover{border-color:var(--brand)}
+.cal-hub-body{flex:1;min-width:0;display:grid;gap:1px}
+.cal-hub-body b{font-size:12.5px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.cal-hub-body small{font-size:10.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-hub-item em{font-style:normal;font-size:11px;color:var(--brand);flex:none}

@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Agent 指挥中心</title>
+<style>
+:root{
+  --bg:#f4f6f9; --card:#ffffff; --card2:#f8fafc; --line:#e5e8ee; --text:#1e293b; --muted:#64748b; --muted2:#94a3b8;
+  --teal:#0f766e; --teal-bg:#ccfbf1; --green:#15803d; --green-bg:#dcfce7; --amber:#b45309; --amber-bg:#fef3c7;
+  --red:#b91c1c; --red-bg:#fee2e2; --blue:#1d4ed8; --blue-bg:#dbeafe;
+  --shadow:0 1px 3px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.04);
+}
+[data-theme=dark]{color-scheme:dark;
+  --bg:#0b1120; --card:#121a2b; --card2:#0f1726; --line:#1f2a3e; --text:#e2e8f0; --muted:#94a3b8; --muted2:#64748b;
+  --teal:#2dd4bf; --teal-bg:#134e4a; --green:#4ade80; --green-bg:#14532d; --amber:#fbbf24; --amber-bg:#451a03;
+  --red:#f87171; --red-bg:#450a0a; --blue:#93c5fd; --blue-bg:#1e3a5f; --shadow:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--teal);text-decoration:none}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.wrap{max-width:1280px;margin:0 auto;padding:16px 16px 28px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.top h1{margin:0;font-size:21px;font-weight:900;letter-spacing:-.02em}
+.top p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;box-shadow:var(--shadow)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted2);flex-shrink:0}
+.dot.ok{background:#22c55e;box-shadow:0 0 0 3px #22c55e22}.dot.warn{background:#f59e0b}.dot.bad{background:#ef4444}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+@media(max-width:760px){.kpis{grid-template-columns:1fr 1fr}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow)}
+.kpi label{font-size:12px;color:var(--muted);font-weight:700}
+.kpi .num{font-size:24px;font-weight:900;line-height:1.2;margin-top:2px}
+.kpi .sub{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:12px;margin-bottom:12px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.ph{padding:13px 16px 10px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ph h2{margin:0;font-size:15px;font-weight:900}
+.ph p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+.pb{padding:12px 14px}
+.badge{font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.b-g{background:var(--green-bg);color:var(--green)}.b-a{background:var(--amber-bg);color:var(--amber)}.b-r{background:var(--red-bg);color:var(--red)}.b-t{background:var(--teal-bg);color:var(--teal)}.b-n{background:var(--card2);color:var(--muted);border:1px solid var(--line)}
+.agent{border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:10px;background:var(--card2)}
+.agent:last-child{margin-bottom:0}
+.ah{display:flex;align-items:center;gap:10px}
+.av{width:38px;height:38px;border-radius:50%;background:var(--teal-bg);color:var(--teal);flex-shrink:0;position:relative;display:grid;place-items:center;font-weight:900;overflow:hidden}.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ah b{font-size:14px}.ah small{color:var(--muted);font-size:12px;display:block;line-height:1.3}
+.ah .badge{margin-left:auto}
+.rows{margin-top:8px;font-size:12.5px;color:var(--muted);display:grid;gap:4px}
+.rows div{display:flex;gap:8px;align-items:baseline}
+.rows span.k{min-width:56px;color:var(--muted2)}
+.rows span.v{color:var(--text)}
+.task{margin-top:8px;border-left:3px solid var(--teal);padding:6px 10px;background:var(--card);border-radius:0 8px 8px 0;font-size:12.5px}
+.bar{height:5px;background:var(--line);border-radius:3px;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--teal)}
+.ev{display:flex;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+.ev:last-child{border-bottom:0}
+.ev time{color:var(--muted2);min-width:42px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.ev .who{color:var(--muted);min-width:52px}
+.empty{color:var(--muted);font-size:13px;padding:14px 4px;text-align:center}
+.evs{max-height:430px;overflow:auto}
+/* 说明部分 */
+.sec{margin-top:6px}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+@media(max-width:900px){.flow{grid-template-columns:1fr}}
+.step{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;position:relative}
+.step b{display:block;font-size:13.5px}.step p{margin:3px 0 0;font-size:12.5px;color:var(--muted)}
+.step .n{position:absolute;top:8px;right:10px;font-size:11px;font-weight:900;color:var(--teal)}
+.rules{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media(max-width:900px){.rules{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.rules{grid-template-columns:1fr}}
+.rule{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.rule b{font-size:13.5px}.rule p{margin:3px 0 0;font-size:12.5px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:700;font-size:12px}
+td:first-child{color:var(--muted);white-space:nowrap}
+.arch{display:grid;grid-template-columns:1fr auto 1.3fr auto 1fr;gap:8px;align-items:center}
+@media(max-width:900px){.arch{grid-template-columns:1fr}.arch .arrow{transform:rotate(90deg);justify-self:center}}
+.box{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12.5px;color:var(--muted)}
+.box b{display:block;color:var(--text);font-size:13.5px;margin-bottom:2px}
+.box.hub{border-color:var(--teal);background:var(--teal-bg)}
+[data-theme=dark] .box.hub{background:rgba(45,212,191,.08)}
+.arrow{color:var(--muted2);font-size:18px;text-align:center}
+.foot{margin-top:14px;color:var(--muted2);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Agent 指挥中心</h1>
+      <p>值班状态 · 任务队列 · 我们的连法 &nbsp;·&nbsp; 每 10 秒刷新</p>
+    </div>
+    <span class="pill" id="sumPill"><span class="dot" id="sumDot"></span><span id="sumText">加载中…</span></span>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi"><label>值班在线</label><div class="num" id="kOn">–</div><div class="sub" id="kOnSub">&nbsp;</div></div>
+    <div class="kpi"><label>处理中</label><div class="num" id="kBusy">–</div><div class="sub" id="kBusySub">&nbsp;</div></div>
+    <div class="kpi"><label>排队待领</label><div class="num" id="kPend">–</div><div class="sub">还没被领走的消息</div></div>
+    <div class="kpi"><label>skill 版本</label><div class="num mono" id="kVer" style="font-size:19px;padding-top:3px">–</div><div class="sub" id="kVerSub">&nbsp;</div></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel">
+      <div class="ph"><div><h2>Agent 状态</h2><p>真实连接：值班实例、手里的任务、租约剩余</p></div><a class="badge b-t" href="/?mode=agent&view=connect" target="_top">接入与调试 →</a></div>
+      <div class="pb" id="agents"><div class="empty">加载中…</div></div>
+    </section>
+    <section class="panel">
+      <div class="ph"><div><h2>最近动态</h2><p>领到、交回、收回、停派、重名、掉线、升级</p></div></div>
+      <div class="pb evs" id="events"><div class="empty">加载中…</div></div>
+    </section>
+  </div>
+
+  <section class="panel sec" id="how">
+    <div class="ph"><div><h2>我们怎么连</h2><p>工作台自己当中枢，Agent 挂着等活，不靠定时轮询</p></div></div>
+    <div class="pb">
+      <div class="flow">
+        <div class="step"><span class="n">1</span><b>你发消息</b><p>在工作台聊天里发给某个 Agent，可以带图和文件。</p></div>
+        <div class="step"><span class="n">2</span><b>进队列</b><p>连发几条会等 <span data-r="merge">5</span> 秒没新的再合成一条任务，带上前面 <span data-r="ctx">30</span> 条聊天当上下文。</p></div>
+        <div class="step"><span class="n">3</span><b>值班领走</b><p>Muse 上的值班程序一直挂着等，有任务几秒内就领到；同一时间一个 Agent 只处理一条。</p></div>
+        <div class="step"><span class="n">4</span><b>Muse 处理</b><p>任务里附带工作台的实时数据：待办、日程、天气，以及已启用插件提供的数据。</p></div>
+        <div class="step"><span class="n">5</span><b>回到聊天</b><p>回复写回聊天页实时推到你屏幕上；交上来时发现你又说了新的，会让它重写。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel sec" style="margin-top:12px">
+    <div class="ph"><div><h2>规则</h2><p>这些都在工作台里自动执行，数字取自当前运行的配置</p></div></div>
+    <div class="pb">
+      <div class="rules">
+        <div class="rule"><b>心跳</b><p>每个请求都算心跳，<span data-r="hb_dead">60</span> 秒没动静算掉线，手里的任务收回重派。</p></div>
+        <div class="rule"><b>租约</b><p>一条任务最长占 <span data-r="task_max_m">5</span> 分钟；先回「稍等」报了时间的，最多放宽到 <span data-r="wait_max_m">8</span> 分钟。</p></div>
+        <div class="rule"><b>重写一次</b><p>处理期间你又发了新消息，交回时退给它按全部消息重写，只拦一次。</p></div>
+        <div class="rule"><b>交还与停派</b><p>处理不了可以交还给别的实例；同一批消息 <span data-r="max_tries">3</span> 次都没交回就停派，聊天里留提示。</p></div>
+        <div class="rule"><b>同名只认一台</b><p>同一个令牌两台同时值班，先上岗的接活，后来的被拦；先上岗的掉线约 1 分钟后自动接手。</p></div>
+        <div class="rule"><b>掉线提醒</b><p>值班断线超过 <span data-r="offline_m">60</span> 分钟，在它的聊天里提醒一次；恢复时再说一声。</p></div>
+        <div class="rule"><b>自动升级</b><p>工作台更新了 skill，值班程序空闲时自己下载新版重启，并告诉 Muse 改了什么。</p></div>
+        <div class="rule"><b>不会回两次</b><p>任务被收回后，旧的结论再交上来一律作废；旧的长连接口回过的消息也不会再派。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid" style="margin-top:12px">
+    <section class="panel">
+      <div class="ph"><div><h2>整套怎么搭的</h2><p>你、工作台、数据来源、Agent 四方</p></div></div>
+      <div class="pb">
+        <div class="arch">
+          <div class="box"><b>你</b>电脑或手机打开工作台的网址（自己的域名，经隧道或反向代理进来）</div>
+          <div class="arrow">→</div>
+          <div class="box hub"><b>工作台</b>跑在你自己的服务器上，systemd 守着，挂了自动拉起；聊天、任务队列、插件数据都存这里</div>
+          <div class="arrow">⇄</div>
+          <div class="box"><b>Muse 值班</b>各自的沙箱里跑 watch.py，长连等活，有 hook 兜底保活</div>
+        </div>
+        <div class="box" style="margin-top:8px"><b>数据来源（只读）</b>由启用的插件决定（比如邮箱、随手记、工作记录），地址和密钥在各插件页里配置；天气、音乐等内核自带的在「系统设置」里</div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="ph"><div><h2>和原版的不同</h2><p>原作者那套 vs 我们这套</p></div></div>
+      <div class="pb" style="padding:4px 6px">
+        <table>
+          <tr><th></th><th>原版</th><th>我们</th></tr>
+          <tr><td>派活</td><td>工单写成文件放共享目录</td><td>工作台内置任务队列</td></tr>
+          <tr><td>到达</td><td>工单 30 分钟、聊天约 1 分钟轮询一次</td><td>值班挂着等，几秒到</td></tr>
+          <tr><td>时段</td><td>工作日 9:30–21:00，午休暂停</td><td>24 小时</td></tr>
+          <tr><td>可靠</td><td>靠调度者人工对账</td><td>租约、心跳、重写、停派自动处理</td></tr>
+          <tr><td>主机</td><td>家里的玩客云小盒子</td><td>云主机或自己的服务器 + 隧道/反代</td></tr>
+          <tr><td>这页</td><td>写死的介绍文字</td><td>实时状态 + 说明</td></tr>
+        </table>
+        <p style="font-size:12px;color:var(--muted);margin:8px 6px 6px">旧的长连接口（SSE）和 dispatch 工单池代码都还在，老客户端照样能连。</p>
+      </div>
+    </section>
+  </div>
+  <div class="foot">新机器接入：到「接入与调试」复制安装话发给 Muse</div>
+</div>
+<script>
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function ago(sec){if(sec<60)return sec+' 秒前';if(sec<3600)return Math.floor(sec/60)+' 分钟前';if(sec<86400)return Math.floor(sec/3600)+' 小时前';return Math.floor(sec/86400)+' 天前'}
+function hm(ts){var d=new Date(ts*1000);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+var EVC={take:'b-t',done:'b-g',wait:'b-n',redo:'b-a',back_off:'b-a',stop:'b-r',dup:'b-r',down:'b-r',back:'b-g',up:'b-g',update:'b-t'};
+var EVN={take:'领到',done:'交回',wait:'稍等',redo:'重写',back_off:'收回',stop:'停派',dup:'重名',down:'掉线',back:'恢复',up:'上岗',update:'升级'};
+function render(d){
+  var r=d.rules||{};
+  var map={merge:r.merge,ctx:r.ctx,hb_dead:r.hb_dead,max_tries:r.max_tries,
+           task_max_m:r.task_max&&Math.round(r.task_max/60),wait_max_m:r.wait_max&&Math.round(r.wait_max/60),offline_m:r.offline_alert&&Math.round(r.offline_alert/60)};
+  [].forEach.call(document.querySelectorAll('[data-r]'),function(el){var v=map[el.getAttribute('data-r')];if(v!=null)el.textContent=v});
+  var on=0,busy=0,pend=0,old=0,tot=d.agents.length,busyNames=[],now=Date.now()/1000;
+  var html=d.agents.map(function(a){
+    var q=a.queue||{},insts=(a.insts||[]).filter(function(i){return !i.dup}),dups=(a.insts||[]).filter(function(i){return i.dup});
+    pend+=(q.pending||0);
+    var live=insts.length>0, st, cls;
+    if(live){on++;st='值班在线';cls='b-g'}else if(a.sse){on++;st='长连在线';cls='b-g'}
+    else if(q.last_seen){st='离线';cls='b-r'}else{st='未接入';cls='b-n'}
+    if(q.task){busy++;busyNames.push(a.name)}
+    insts.forEach(function(i){if(!i.latest)old++});
+    var rows='';
+    if(insts.length){rows+=insts.map(function(i){return '<div><span class="k">实例</span><span class="v mono">'+esc(i.inst)+'</span><span>'+esc(i.host||'')+' · '+ago(i.ago)+' · skill '+(i.latest?'最新':'<b style="color:var(--amber)">待升级</b>')+'</span></div>'}).join('')}
+    else if(q.last_seen){rows+='<div><span class="k">最后在线</span><span class="v">'+ago(Math.max(0,Math.round(now-q.last_seen)))+'</span></div>'}
+    else{rows+='<div><span class="k">状态</span><span class="v">还没用值班连法上岗过</span></div>'}
+    if(dups.length)rows+='<div><span class="k">被拦</span><span class="v" style="color:var(--red)">'+dups.map(function(i){return esc(i.inst)+(i.host?'（'+esc(i.host)+'）':'')}).join('、')+' 同名重复，未派活</span></div>';
+    rows+='<div><span class="k">排队</span><span class="v">'+(q.pending||0)+' 条待领</span>'+(q.stopped?'<span style="color:var(--red)">· '+q.stopped+' 批已停派</span>':'')+'</div>';
+    var task='';
+    if(q.task){var t=q.task,total=t.held+Math.max(0,t.left),pct=total?Math.min(100,Math.round(t.held*100/total)):0;
+      task='<div class="task"><b>处理中</b> · 实例 <span class="mono">'+esc(t.inst)+'</span> · 已用 '+t.held+' 秒，租约还剩 '+Math.max(0,t.left)+' 秒'+(t.redo?' · 重写中':'')+
+           (t.text?'<div style="color:var(--muted);margin-top:2px">“'+esc(t.text)+'”</div>':'')+'<div class="bar"><i style="width:'+pct+'%"></i></div></div>'}
+    return '<div class="agent"><div class="ah">'+'<span class="av ini">'+esc(a.initial||(a.name||'?').charAt(0).toUpperCase())+(a.img?'<img src="'+esc(a.img)+'" alt="" onerror="this.remove()">':'')+'</span>'+
+           '<div><b>'+esc(a.name)+'</b><small>'+esc(a.role)+'</small></div><span class="badge '+cls+'">'+st+'</span></div><div class="rows">'+rows+'</div>'+task+'</div>';
+  }).join('');
+  document.getElementById('agents').innerHTML=html||'<div class="empty">没有配置 Agent</div>';
+  document.getElementById('kOn').textContent=on+' / '+tot;
+  document.getElementById('kOnSub').textContent=on===tot?'全部在线':(tot-on)+' 个不在线';
+  document.getElementById('kBusy').textContent=busy;
+  document.getElementById('kBusySub').textContent=busy?busyNames.join('、'):'都空闲';
+  document.getElementById('kPend').textContent=pend;
+  document.getElementById('kVer').textContent=(d.skill||'').slice(0,8)||'–';
+  document.getElementById('kVerSub').textContent=old?old+' 个实例待升级（空闲时自动）':'在线实例都是最新';
+  var dot=document.getElementById('sumDot'),txt=document.getElementById('sumText');
+  dot.className='dot '+(on===tot&&tot?'ok':(on?'warn':'bad'));
+  txt.textContent=on===tot&&tot?'全部在线':(on?on+' 个在线，'+(tot-on)+' 个不在线':'没有 Agent 在线');
+  var ev=(d.events||[]).map(function(e){return '<div class="ev"><time>'+hm(e.ts)+'</time><span class="who">'+esc(e.agent)+'</span><span><span class="badge '+(EVC[e.kind]||'b-n')+'">'+(EVN[e.kind]||esc(e.kind))+'</span> '+esc(e.text)+'</span></div>'}).join('');
+  document.getElementById('events').innerHTML=ev||'<div class="empty">工作台重启后还没有动态</div>';
+}
+function load(){
+  fetch('/api/agent-admin/overview',{credentials:'same-origin'}).then(function(r){return r.json()}).then(function(d){if(d&&d.ok)render(d)}).catch(function(){
+    document.getElementById('sumText').textContent='取不到状态';document.getElementById('sumDot').className='dot bad'});
+}
+load();setInterval(load,10000);
+</script>
+</body>
+</html>

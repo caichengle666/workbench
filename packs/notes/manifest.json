@@ -1,0 +1,17 @@
+{
+  "id": "notes",
+  "api_version": 1,
+  "name": "随手记",
+  "version": "1.1.0",
+  "order": 32,
+  "manager_group": "mine",
+  "desc": "灵感、心得、日记、文章、工作记录，打开就写、自动保存，Markdown 编辑预览、贴图、插入音乐/视频/外站视频（B 站、YouTube 等）/代码块、标签、搜索、按月归档；单篇可生成公开链接（手机/微信能看，可配一首曲库里的歌）；一键交给 Agent 扩写、润色、起标题、整理周报，Agent 写回的新版本可对比后采用。「工作记录」就是原来的工作记录档案，同一份数据。",
+  "provides": [
+    "侧栏「随手记」（/?mode=notes）",
+    "/api/jot/*（列表、保存、预览、图片、音视频上传与播放、链接嵌入识别、分享、配乐、封面、版本、分类和标签管理）",
+    "公开分享页 /n/<token>（不要登录，只读；正文里的音视频经分享链接代理播放）",
+    "Agent 工具 notes.list / search / read / save_version / create",
+    "Agent 写回接口 /api/agent/jot/version、/api/agent/jot/create",
+    "只读数据 notes（ctx.data / /api/agent/data）"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "files",
+  "api_version": 1,
+  "name": "文件快传",
+  "version": "1.0.0",
+  "order": 35,
+  "manager_group": "mine",
+  "desc": "手机和电脑之间快速传文件：多文件/拖拽/粘贴截图/拍照上传，预览下载（支持断点续传），默认保留 7 天可永久保存；一键交给 Agent 处理，Agent 写回的新版本挂在原件下面并通知你。还有跨设备剪贴板：文字和截图在手机、电脑之间互发，点一下就复制。",
+  "provides": [
+    "侧栏「文件快传」",
+    "/api/files/*（上传、列表、预览下载、删除、永久保存）",
+    "带签名的下载链接 /api/files/signed",
+    "Agent 工具 files.list / info / read_text / download_url / save_version",
+    "Agent 写回接口 /api/agent/files/version",
+    "剪贴板分段 /api/files/clip*（能力 clip.latest / clip.push，事件 clip.added）"
+  ]
+}

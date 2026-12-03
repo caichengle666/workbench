@@ -1,0 +1,166 @@
+/* 在保留博客 APlayer 界面和交互的同时适配工作台。 */
+/* 播放器本体和曲库共用同一组左边距/宽度变量，桌面上两者左右边缘对齐、看起来是一个整体（手机 media 里另设）。 */
+.aplayer.aplayer-fixed{--wbp-body-left:16px;--wbp-body-w:min(326px,calc(100vw - 50px));left:16px;right:auto;bottom:14px;width:min(344px,calc(100vw - 32px));max-width:none;z-index:200}
+.aplayer.aplayer-fixed .aplayer-body{left:var(--wbp-body-left);bottom:14px;right:auto;width:var(--wbp-body-w)!important;box-sizing:border-box;max-width:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(15,23,42,.2);overflow:visible}
+.aplayer.aplayer-fixed.aplayer-narrow .aplayer-body{width:66px!important}
+.aplayer.aplayer-fixed .aplayer-info{position:relative;border:0;color:var(--text)}
+.aplayer.aplayer-fixed .aplayer-pic{border-radius:9px 0 0 9px;background-color:var(--wbp-accent,#ee8243)}
+.aplayer .aplayer-music .aplayer-title,.aplayer .aplayer-music .aplayer-author{color:var(--text)}
+.aplayer .aplayer-icon path{fill:var(--muted)}
+.aplayer .aplayer-miniswitcher{background:var(--panel2);border-radius:0 8px 8px 0}
+.aplayer.aplayer-fixed .aplayer-list{margin:0;border:0;background:var(--panel);display:block;overflow:hidden}
+.aplayer.aplayer-fixed .aplayer-list.aplayer-list-hide{display:none}
+.wbp-lyric-color-control{position:relative;flex:0 0 42px;box-sizing:border-box;width:42px;height:30px;display:flex;align-items:center;justify-content:center;color:var(--wbp-lyric-color,#fff);font:600 12px/1 Arial,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.9);cursor:pointer;touch-action:manipulation;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.wbp-lyric-color-control:after{content:"";position:absolute;left:3px;right:3px;bottom:2px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--wbp-accent,#ee8243) 50%,var(--wbp-lyric-color,#fff) 50%);pointer-events:none}
+.wbp-library-header .wbp-lyric-color-control{font-size:12px;padding:0;color:var(--wbp-lyric-color,#fff);background:var(--panel);border:1px solid var(--line)}
+.wbp-library-header .wbp-lyric-color-control.on{border-color:var(--wbp-accent,#ee8243)}
+.wbp-lyric-color-control input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
+.aplayer .aplayer-list ol{max-height:calc(min(260px,36vh) - var(--wbp-lib-cut,0px))!important;overflow-y:auto}
+.aplayer .aplayer-list ol li{color:var(--text);border-top:1px solid var(--line);background:var(--panel)}
+.aplayer .aplayer-list ol li:hover,.aplayer .aplayer-list ol li.aplayer-list-light{background:var(--panel2)}
+.aplayer .aplayer-list ol li .aplayer-list-author,.aplayer .aplayer-list ol li .aplayer-list-index{color:var(--muted)}
+.aplayer.aplayer-fixed .aplayer-info .aplayer-controller .aplayer-time .aplayer-icon-menu{display:inline-block}
+/* 曲库列表行：序号固定、歌名占剩余宽度并省略号截断、歌手靠右最多占 45%（原来歌名太长时歌手会被挤到下一行看不见）。 */
+#wbpAplayer .wbp-library .aplayer-list ol li{display:flex;align-items:center;white-space:nowrap}
+#wbpAplayer .wbp-library .aplayer-list ol li .aplayer-list-index{flex:none;margin-right:10px}
+#wbpAplayer .wbp-library .aplayer-list ol li .aplayer-list-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wbpAplayer .wbp-library .aplayer-list ol li .aplayer-list-author{flex:none;float:none;max-width:45%;margin-left:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wbp-library[hidden],.wbp-load-more[hidden]{display:none!important}
+.wbp-library{position:fixed;left:var(--wbp-body-left,16px);bottom:88px;width:var(--wbp-body-w,min(326px,calc(100vw - 50px)));background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 35px rgba(15,23,42,.2);overflow:hidden}
+.wbp-library,.wbp-library *{box-sizing:border-box}
+.wbp-library-header{display:flex;align-items:center;justify-content:space-between;padding:11px 14px 6px;font:14px/1.4 -apple-system,BlinkMacSystemFont,'Microsoft YaHei',sans-serif}
+.wbp-library-header-actions{display:flex;align-items:center;gap:8px;flex:none}
+.wbp-library-header button{border:0;background:none;color:var(--muted);font-size:23px;cursor:pointer}
+.wbp-library-tools{padding:4px 12px;display:flex;gap:7px}
+.wbp-library-tools select,.wbp-library-tools input{height:32px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);color:var(--text);font-size:12px;padding:0 8px;min-width:0}
+.wbp-library-tools select{width:0;flex:1}.wbp-library-tools form{display:flex;flex:1;gap:5px;min-width:0}.wbp-library-tools input{width:100%;flex:1}
+.wbp-library-tools button,.wbp-load-more{border:0;border-radius:7px;background:var(--wbp-accent,#ee8243);color:white;padding:0 10px;cursor:pointer;font-size:12px}
+.wbp-library-status{font:12px/1.3 -apple-system,BlinkMacSystemFont,'Microsoft YaHei',sans-serif;color:var(--muted);padding:6px 13px}
+.wbp-load-more{display:block;width:calc(100% - 24px);height:30px;margin:8px 12px 12px}
+.aplayer.aplayer-fixed .aplayer-lrc{left:432px;right:auto;bottom:17px;width:min(430px,calc(100vw - 450px));height:20px;padding:0 10px;border-radius:0;background:transparent!important;color:var(--wbp-lyric-color,#fff);overflow:hidden;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+.aplayer.aplayer-fixed .aplayer-lrc:before,.aplayer.aplayer-fixed .aplayer-lrc:after{display:none!important}
+.aplayer .aplayer-lrc .aplayer-lrc-contents{transform:none!important;-webkit-transform:none!important}
+#wbpAplayer .aplayer-lrc p{display:none;font-size:12px;color:var(--wbp-lyric-color,#fff)!important;line-height:18px!important;height:18px!important;min-height:18px!important;padding:0!important;margin:0!important;overflow:hidden!important;white-space:nowrap;text-overflow:ellipsis}
+#wbpAplayer .aplayer-lrc p.aplayer-lrc-current{display:block!important;font-size:12px;color:var(--wbp-lyric-color,#fff)!important;line-height:18px!important;height:18px!important;min-height:18px!important;opacity:1;overflow:hidden!important;white-space:nowrap;text-overflow:ellipsis}
+.aplayer.aplayer-fixed .aplayer-lrc.aplayer-lrc-hide{display:none}
+/* 收起把手：桌面与手机共用的窄扁竖条（16px 宽、52px 高），可拖动并吸附左右边缘；
+   透明伪元素向屏幕内侧把点击区扩到 32px，看起来仍是窄条。手机只改 top 的下限（避开安全区）。 */
+.aplayer.aplayer-fixed.aplayer-narrow{top:clamp(8px,var(--wbp-tab-top,46%),calc(100dvh - 128px));left:var(--wbp-tab-left,auto);right:var(--wbp-tab-right,0);bottom:auto;width:16px;height:52px}
+.aplayer.aplayer-fixed.aplayer-narrow .aplayer-body{top:clamp(8px,var(--wbp-tab-top,46%),calc(100dvh - 128px));left:var(--wbp-tab-left,auto);right:var(--wbp-tab-right,0);bottom:auto;width:16px!important;height:52px;padding:0;border-radius:8px 0 0 8px;overflow:visible}
+.aplayer.aplayer-fixed.aplayer-narrow .aplayer-pic,.aplayer.aplayer-fixed.aplayer-narrow .aplayer-info{display:none!important}
+.aplayer.aplayer-fixed.aplayer-narrow .aplayer-miniswitcher{width:100%;height:100%;border-radius:8px 0 0 8px;background:var(--panel);touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.aplayer.aplayer-fixed.aplayer-narrow .aplayer-miniswitcher:before{content:"";position:absolute;top:-6px;bottom:-6px;left:-16px;width:16px;background:transparent}
+#wbpAplayer.wbp-tab-left.aplayer.aplayer-fixed.aplayer-narrow .aplayer-miniswitcher:before{left:100%}
+#wbpAplayer.wbp-tab-left.aplayer.aplayer-fixed.aplayer-narrow .aplayer-body,#wbpAplayer.wbp-tab-left.aplayer.aplayer-fixed.aplayer-narrow .aplayer-miniswitcher{border-radius:0 8px 8px 0}
+#wbpAplayer.wbp-dragging.aplayer.aplayer-fixed.aplayer-narrow .aplayer-body{transition:none}
+.aplayer.aplayer-fixed.aplayer-narrow .aplayer-miniswitcher .aplayer-icon{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;-webkit-box-pack:center;-webkit-justify-content:center;justify-content:center;width:100%;height:100%;padding:0}
+.aplayer.aplayer-fixed.aplayer-narrow .aplayer-miniswitcher .aplayer-icon svg{display:block;width:11px;height:11px;-webkit-flex:none;flex:none}
+.aplayer.aplayer-fixed .aplayer-miniswitcher .aplayer-icon{-webkit-transform:none;transform:none}
+.aplayer.aplayer-fixed.aplayer-narrow .aplayer-miniswitcher .aplayer-icon{-webkit-transform:rotateY(180deg);transform:rotateY(180deg)}
+#wbpAplayer.wbp-tab-left.aplayer.aplayer-fixed.aplayer-narrow .aplayer-miniswitcher .aplayer-icon{-webkit-transform:none;transform:none}
+@media(max-width:860px){
+ .aplayer.aplayer-fixed{--wbp-body-left:auto;--wbp-body-w:min(320px,calc(100vw - 24px));left:auto;right:12px;bottom:calc(68px + env(safe-area-inset-bottom));width:min(320px,calc(100vw - 24px))}
+ .aplayer.aplayer-fixed .aplayer-body{left:auto;right:12px;bottom:calc(68px + env(safe-area-inset-bottom));width:var(--wbp-body-w)!important}
+ /* 收起后播放器内容完全藏起，只留远离底部导航的贴边把手（样式见上方共用规则）。 */
+ .aplayer.aplayer-fixed.aplayer-narrow,.aplayer.aplayer-fixed.aplayer-narrow .aplayer-body{top:clamp(8px,var(--wbp-tab-top,46%),calc(100dvh - 128px - env(safe-area-inset-bottom)))}
+ /* 曲库与播放器同宽、同样靠右，宽屏手机（>344px）上左边缘也对齐。 */
+ .wbp-library{left:auto;right:12px;bottom:calc(144px + env(safe-area-inset-bottom));width:var(--wbp-body-w,min(320px,calc(100vw - 24px)))}
+ .aplayer.aplayer-fixed .aplayer-lrc{left:72px;right:42px;bottom:calc(148px + env(safe-area-inset-bottom));width:auto;background:transparent!important}
+ /* 歌词固定在屏幕下方导航栏上沿，不随播放器把手移动；两侧留空避免遮挡贴边把手。 */
+ .aplayer.aplayer-fixed.aplayer-narrow .aplayer-lrc{display:block!important;left:72px;right:42px;bottom:calc(72px + env(safe-area-inset-bottom));width:auto;height:20px;background:transparent!important}
+ .aplayer.aplayer-fixed.aplayer-narrow .aplayer-lrc.aplayer-lrc-hide{display:none!important}
+ .wbp-library:not([hidden])~.aplayer-lrc{display:none}
+}
+/* 毛玻璃半透明：能透出背景壁纸；展开状态可拖动（--wbp-dx/--wbp-dy 由脚本设置，收起把手不受影响）。 */
+#wbpAplayer.aplayer-fixed .aplayer-body,#wbpAplayer .wbp-library{background:rgba(255,255,255,var(--wbp-glass-a,.5))!important;-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);border-color:rgba(255,255,255,.35)}
+[data-theme=dark] #wbpAplayer.aplayer-fixed .aplayer-body,[data-theme=dark] #wbpAplayer .wbp-library{background:rgba(15,23,42,calc(var(--wbp-glass-a,.5) * .9))!important;border-color:rgba(148,163,184,.22)}
+#wbpAplayer .aplayer-list,#wbpAplayer .aplayer-list ol li{background:transparent!important}
+#wbpAplayer .aplayer-list ol li:hover,#wbpAplayer .aplayer-list ol li.aplayer-list-light{background:rgba(var(--wbp-accent-rgb,238,130,67),.14)!important}
+#wbpAplayer .wbp-library-tools select,#wbpAplayer .wbp-library-tools input{background:rgba(255,255,255,.35)}
+[data-theme=dark] #wbpAplayer .wbp-library-tools select,[data-theme=dark] #wbpAplayer .wbp-library-tools input{background:rgba(15,23,42,.35)}
+#wbpAplayer.aplayer-fixed.aplayer-narrow .aplayer-body{background:var(--panel)!important}
+#wbpAplayer:not(.aplayer-narrow) .aplayer-body,#wbpAplayer:not(.aplayer-narrow) .aplayer-lrc{transform:translate(var(--wbp-dx,0px),var(--wbp-dy,0px))}
+/* --wbp-lib-flip：上半屏放不下时翻到播放器下方；--wbp-lib-shift：左右超出视口时收回（都由 placeLib 计算）。 */
+#wbpAplayer:not(.aplayer-narrow) .wbp-library{transform:translate(calc(var(--wbp-dx,0px) + var(--wbp-lib-shift,0px)),calc(var(--wbp-dy,0px) + var(--wbp-lib-flip,0px)))}
+#wbpAplayer:not(.aplayer-narrow) .aplayer-music{cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
+#wbpAplayer.wbp-moving .aplayer-body,#wbpAplayer.wbp-moving .wbp-library,#wbpAplayer.wbp-moving .aplayer-lrc{transition:none!important}
+/* 播放器配色面板（曲库标题栏「调色」展开）；文字色只在用户自定义时覆盖系统色。 */
+.wbp-theme-panel[hidden]{display:none!important}
+.wbp-theme-panel{margin:2px 12px 6px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:rgba(var(--wbp-accent-rgb,238,130,67),.08);font:12px/1.3 -apple-system,BlinkMacSystemFont,'Microsoft YaHei',sans-serif;color:var(--text)}
+.wbp-theme-presets{display:flex;gap:8px;padding:2px 0 7px}
+.wbp-theme-swatch{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.85);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
+.wbp-theme-swatch.on{box-shadow:0 0 0 2px var(--text)}
+.wbp-theme-row{display:flex;align-items:center;gap:8px;min-height:30px;cursor:pointer}
+.wbp-theme-row span{flex:none;width:44px;font-weight:600}
+.wbp-theme-row small{flex:1;color:var(--muted);font-size:11px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wbp-theme-row input[type=color]{flex:none;width:36px;height:24px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
+.wbp-theme-row input[type=range]{flex:none;width:120px;accent-color:var(--wbp-accent,#ee8243)}
+.wbp-theme-actions{display:flex;justify-content:flex-end;gap:6px;padding-top:6px}
+.wbp-library-header .wbp-theme-actions button,.wbp-theme-actions button{font-size:11px;height:24px;padding:0 9px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}
+.wbp-theme-actions button:hover{color:var(--wbp-accent,#ee8243);border-color:var(--wbp-accent,#ee8243)}
+html.wbp-custom-text #wbpAplayer .aplayer-music .aplayer-title,html.wbp-custom-text #wbpAplayer .aplayer-music .aplayer-author,html.wbp-custom-text #wbpAplayer .aplayer-time,html.wbp-custom-text #wbpAplayer .aplayer-list ol li,html.wbp-custom-text #wbpAplayer .aplayer-list ol li .aplayer-list-author,html.wbp-custom-text #wbpAplayer .aplayer-list ol li .aplayer-list-index,html.wbp-custom-text #wbpAplayer .wbp-library-header strong{color:var(--wbp-player-text)!important}
+html.wbp-custom-text #wbpAplayer .aplayer-icon path{fill:var(--wbp-player-text)!important}
+html.wbp-custom-accent #wbpAplayer .aplayer-info .aplayer-controller .aplayer-time{color:var(--wbp-accent)}
+html.wbp-custom-accent #wbpAplayer .aplayer-info .aplayer-controller .aplayer-time .aplayer-icon path,html.wbp-custom-accent #wbpAplayer .aplayer-miniswitcher .aplayer-icon path{fill:var(--wbp-accent)}
+html.wbp-custom-accent #wbpAplayer .aplayer-info .aplayer-controller .aplayer-time .aplayer-icon:hover path{fill:var(--text)}
+/* 完整播放器的封面上不放任何图标：没有「只显示封面」按钮，APlayer 自带的播放/暂停图标也隐藏（播放/暂停用控制栏或单击封面）。
+   单击/双击由脚本在 pointerup 上计时：touch-action:manipulation 关掉双击缩放和 300ms 点击延迟，连点不选字、不弹长按菜单。 */
+#wbpAplayer .aplayer-pic .aplayer-button{display:none!important}
+#wbpAplayer.aplayer-fixed:not(.aplayer-narrow):not(.wbp-cover-only) .aplayer-pic{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#wbpAplayer .aplayer-pic:focus{outline:none}
+#wbpAplayer .aplayer-pic:focus-visible{outline:2px solid var(--wbp-accent,#ee8243);outline-offset:-2px}
+.wbp-cover-ring{display:none}
+.wbp-safe-probe{position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+/* 封面模式：60px 圆形唱片，外圈主题色播放进度环；播放时慢转并显示半透明暂停图标、暂停停住并显示半透明三角；单击播放/暂停，双击展开。
+   拖动可自由悬浮到页面任意位置（不吸附），--wbp-cover-x/--wbp-cover-y 由脚本按可视区和安全区夹好再设。 */
+#wbpAplayer.aplayer.aplayer-fixed.wbp-cover-only .aplayer-body{left:var(--wbp-cover-x,16px);top:var(--wbp-cover-y,calc(100vh - 74px));right:auto;bottom:auto;width:60px!important;height:60px;padding:0;margin:0;overflow:visible;border:0;border-radius:50%;background:transparent!important;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;-webkit-transform:none;transform:none;-webkit-transition:none;transition:none;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#wbpAplayer.wbp-cover-dragging .aplayer-body,#wbpAplayer.wbp-cover-switching .aplayer-body,#wbpAplayer.wbp-cover-switching .aplayer-pic{transition:none!important}
+#wbpAplayer.wbp-cover-dragging .aplayer-body,#wbpAplayer.wbp-cover-dragging .aplayer-pic{cursor:grabbing}
+#wbpAplayer.aplayer.aplayer-fixed.wbp-cover-only .aplayer-pic{position:absolute;top:5px;left:5px;float:none;width:50px;height:50px;border-radius:50%;background-size:cover;background-position:50% 50%;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;-webkit-animation:wbp-cover-spin 16s linear infinite;animation:wbp-cover-spin 16s linear infinite;-webkit-animation-play-state:paused;animation-play-state:paused}
+#wbpAplayer.aplayer.aplayer-fixed.wbp-cover-only.wbp-playing .aplayer-pic{-webkit-animation-play-state:running;animation-play-state:running}
+#wbpAplayer.wbp-cover-only .aplayer-pic:before{content:"";position:absolute;top:0;left:0;right:0;bottom:0;border-radius:50%;background:repeating-radial-gradient(circle at 50% 50%,rgba(0,0,0,0) 0,rgba(0,0,0,0) 3px,rgba(0,0,0,.09) 3.5px,rgba(0,0,0,0) 4.5px),-webkit-linear-gradient(135deg,rgba(255,255,255,.18),rgba(255,255,255,0) 45%,rgba(0,0,0,.12));background:repeating-radial-gradient(circle at 50% 50%,rgba(0,0,0,0) 0,rgba(0,0,0,0) 3px,rgba(0,0,0,.09) 3.5px,rgba(0,0,0,0) 4.5px),linear-gradient(135deg,rgba(255,255,255,.18),rgba(255,255,255,0) 45%,rgba(0,0,0,.12));box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);pointer-events:none}
+/* 2026-11-29 需求：中间不要黑洞，改为半透明播放/暂停图标（画在不转的进度环 SVG 上）。 */
+#wbpAplayer.wbp-cover-only .aplayer-pic:focus{outline:none}
+#wbpAplayer.wbp-cover-only .aplayer-pic:focus-visible{outline:2px solid var(--wbp-accent,#ee8243);outline-offset:6px}
+@-webkit-keyframes wbp-cover-spin{from{-webkit-transform:rotate(0deg);transform:rotate(0deg)}to{-webkit-transform:rotate(360deg);transform:rotate(360deg)}}
+@keyframes wbp-cover-spin{from{-webkit-transform:rotate(0deg);transform:rotate(0deg)}to{-webkit-transform:rotate(360deg);transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#wbpAplayer.aplayer.aplayer-fixed.wbp-cover-only .aplayer-pic{-webkit-animation:none;animation:none}}
+#wbpAplayer.wbp-cover-only .wbp-cover-ring{display:block;position:absolute;z-index:2;top:0;left:0;width:60px;height:60px;pointer-events:none}
+.wbp-cover-ring svg{display:block;width:100%;height:100%;overflow:visible}
+#wbpAplayer .wbp-cover-ring .wbp-cover-track{fill:none;stroke:rgba(15,23,42,.28);stroke-width:3}
+[data-theme=dark] #wbpAplayer .wbp-cover-ring .wbp-cover-track{stroke:rgba(255,255,255,.22)}
+#wbpAplayer .wbp-cover-ring .wbp-cover-progress{fill:none;stroke:var(--wbp-accent,#ee8243);stroke-width:3;stroke-linecap:round;-webkit-transition:stroke-dashoffset .3s linear;transition:stroke-dashoffset .3s linear}
+#wbpAplayer .wbp-cover-ring .wbp-cover-play-bg{fill:rgba(15,23,42,.32)}
+#wbpAplayer .wbp-cover-ring .wbp-cover-play,#wbpAplayer .wbp-cover-ring .wbp-cover-pause{fill:rgba(255,255,255,.72)}
+#wbpAplayer .wbp-cover-ring .wbp-cover-play,#wbpAplayer .wbp-cover-ring .wbp-cover-pause{-webkit-transition:opacity .2s ease;transition:opacity .2s ease}
+#wbpAplayer .wbp-cover-ring .wbp-cover-pause{opacity:0}
+#wbpAplayer.wbp-playing .wbp-cover-ring .wbp-cover-play{opacity:0}
+#wbpAplayer.wbp-playing .wbp-cover-ring .wbp-cover-pause{opacity:1}
+/* 单击/双击由脚本在 pointerup 上计时：touch-action:none 关掉双击缩放和 300ms 点击延迟，不弹文字选择和长按菜单。 */
+#wbpAplayer.wbp-cover-only .aplayer-pic{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+/* 轻提示各出现一次、约 2 秒后由脚本移除、不挡点击：封面模式「双击展开」贴在唱片旁（靠右时放左侧）；
+   完整播放器「双击封面可缩小」放在封面上方（播放器贴顶时放下方），不压在封面上。 */
+.wbp-cover-hint{position:absolute;z-index:4;top:50%;left:100%;margin:-13px 0 0 10px;height:26px;padding:0 10px;box-sizing:border-box;border-radius:13px;background:rgba(15,23,42,.78);color:#fff;font:12px/26px -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none;-webkit-user-select:none;user-select:none;opacity:0;-webkit-transform:translateX(-4px);transform:translateX(-4px);-webkit-transition:opacity .2s ease,-webkit-transform .2s ease;transition:opacity .2s ease,transform .2s ease}
+.wbp-cover-hint.wbp-cover-hint-left{left:auto;right:100%;margin:-13px 10px 0 0;-webkit-transform:translateX(4px);transform:translateX(4px)}
+.wbp-cover-hint.wbp-full-hint{top:auto;bottom:100%;left:0;right:auto;margin:0 0 8px 0;-webkit-transform:translateY(4px);transform:translateY(4px)}
+.wbp-cover-hint.wbp-full-hint.wbp-full-hint-below{bottom:auto;top:100%;margin:8px 0 0 0;-webkit-transform:translateY(-4px);transform:translateY(-4px)}
+.wbp-cover-hint.on,.wbp-cover-hint.wbp-full-hint.wbp-full-hint-below.on{opacity:1;-webkit-transform:none;transform:none}
+@media(prefers-reduced-motion:reduce){.wbp-cover-hint{-webkit-transition:none;transition:none}}
+.aplayer.aplayer-fixed.wbp-cover-only .aplayer-info,.aplayer.aplayer-fixed.wbp-cover-only .aplayer-miniswitcher{display:none!important}
+.aplayer.aplayer-fixed.wbp-cover-only .aplayer-lrc{display:none!important}
+/* 续播提示（2026-11-28）：完整播放器时贴在播放器上方同宽（脚本设 left/top/width），收起把手/封面模式时底部居中浮条 */
+.wbp-resume{position:fixed;z-index:1000;display:flex;align-items:center;height:32px;box-sizing:border-box;padding:0 2px 0 0;border-radius:16px;background:rgba(15,23,42,.82);color:#fff;font:12px/1 -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.wbp-resume.wbp-resume-float{left:50%;top:auto;bottom:48px;width:auto;max-width:min(420px,calc(100vw - 24px));-webkit-transform:translateX(-50%);transform:translateX(-50%)}
+.wbp-resume-go{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:100%;padding:0 4px 0 12px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.wbp-resume-ico{flex:none;font-size:10px;color:var(--wbp-accent,#ee8243)}
+.wbp-resume-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wbp-resume-btn{flex:none;padding:4px 8px;border-radius:10px;background:var(--wbp-accent,#ee8243);color:#fff;font-weight:600}
+.wbp-resume-x{flex:none;width:28px;height:28px;border:0;border-radius:14px;background:none;color:rgba(255,255,255,.75);font:16px/28px sans-serif;cursor:pointer}
+.wbp-resume-go:focus-visible,.wbp-resume-x:focus-visible{outline:2px solid var(--wbp-accent,#ee8243);outline-offset:-2px}
+@media(max-width:860px){.wbp-resume.wbp-resume-float{bottom:calc(100px + env(safe-area-inset-bottom))}}
+/* 音乐源（2026-11-29）：曲库顶部显示当前源，有多个源时是下拉切换；按能力集隐藏的入口一律不占位 */
+.wbp-library [hidden]{display:none!important}
+.wbp-source-bar{display:flex;align-items:center;gap:7px;padding:2px 12px 4px;font-size:12px;min-width:0}
+.wbp-source-label{color:var(--wbp-player-text,var(--muted,#64748b));opacity:.75;flex:none}
+.wbp-source-bar strong{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.wbp-source-bar select{flex:1;min-width:0;height:28px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);color:var(--text);font-size:12px;padding:0 6px}

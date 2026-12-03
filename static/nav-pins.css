@@ -1,0 +1,42 @@
+/* 插件页导航开关（static/nav-pins.js）：顶部「内核入口」一行 + 每张插件卡片里的 .np-slot；颜色跟主题变量 */
+.np-wrap{margin:0 0 14px;padding:10px 14px}
+.np-core-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px}
+.np-core-h b{font-size:13.5px}
+.np-hint{font-size:11px;color:var(--muted)}
+/* 手机底栏固定位数（1–6）：− 输入框 +，放在提示文字旁 */
+.np-slots{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.np-slots label{margin-right:2px}
+.np-wrap button.np-step{width:24px;height:24px;padding:0;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--text,inherit);font:inherit;font-size:14px;line-height:1;cursor:pointer}
+.np-wrap button.np-step:disabled{opacity:.4;cursor:not-allowed}
+.np-wrap input#npSlots{width:38px;height:24px;padding:0 2px;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit;font:inherit;font-size:12.5px;text-align:center;-moz-appearance:textfield;appearance:textfield}
+.np-wrap input#npSlots::-webkit-inner-spin-button,.np-wrap input#npSlots::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.np-reset{margin-left:auto;height:26px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--muted);padding:0 10px;font:inherit;font-size:11.5px;cursor:pointer}
+.np-core{display:flex;flex-wrap:wrap;gap:4px 22px}
+.np-pair{display:flex;align-items:center;gap:12px;min-height:34px;min-width:0}
+.np-pn{font-size:12.5px;font-weight:600;min-width:42px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:9em}
+.np-cell{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.np-cell.dis{cursor:not-allowed}
+.np-cl{user-select:none}
+/* 关闭状态的轨道：原来用 --line，暗色下和卡片几乎同色（约 1.2:1），改成专门的灰，暗色/亮色都 ≥3:1。
+   选择器加了上下文和 [role=switch]：卡片里有 .ak-card button:not(.btn){background:var(--panel)…}，权重不够会把开关画成「全关」 */
+:is(.np-slot,.np-wrap) button.np-sw[role=switch]{--np-off:#8a96a8;width:38px;height:22px;border:0;border-radius:12px;background:var(--np-off);padding:3px;position:relative;cursor:pointer;transition:background .2s;flex:none;color:inherit;font:inherit;margin:0}
+:is(.np-slot,.np-wrap) button.np-sw[role=switch]:hover{border:0}
+[data-theme=dark] :is(.np-slot,.np-wrap) button.np-sw[role=switch]{--np-off:#64748b}
+:is(.np-slot,.np-wrap) button.np-sw[role=switch]:after{content:"";display:block;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+:is(.np-slot,.np-wrap) button.np-sw[role=switch][aria-checked="true"]{background:var(--brand)}
+:is(.np-slot,.np-wrap) button.np-sw[role=switch][aria-checked="true"]:after{transform:translateX(16px)}
+:is(.np-slot,.np-wrap) button.np-sw[role=switch]:disabled{cursor:not-allowed;opacity:.45}
+:is(.np-slot,.np-wrap) button.np-sw[role=switch]:focus-visible{outline:3px solid var(--brand-soft);outline-offset:2px}
+.np-foot{margin-top:4px;font-size:11px;line-height:1.5;color:var(--muted)}
+/* 卡片里的导航开关：紧跟在卡片标题（启用/停用按钮）下面 */
+.np-slot{display:flex;flex-direction:column;gap:2px;margin:-2px 0 8px;padding:4px 10px;border-radius:10px;background:var(--panel2,transparent);border:1px solid var(--line)}
+.np-slot:empty{display:none}
+.np-toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translate(-50%,16px);z-index:70;padding:10px 16px;border-radius:10px;background:#173638;color:#fff;font-size:12.5px;opacity:0;pointer-events:none;transition:.2s;max-width:calc(100vw - 32px)}
+.np-toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:600px){
+ .np-wrap{padding:10px}
+ .np-hint{display:none}
+ .np-core{flex-direction:column;gap:0}
+ .np-pair{gap:10px}
+ .np-pn{min-width:0;flex:1}
+}

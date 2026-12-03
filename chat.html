@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Agent 聊天</title>
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0f766e"><link rel="icon" type="image/svg+xml" href="/static/logo.svg"><link rel="apple-touch-icon" href="/static/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="{{WB_SHORT}}">
+<style>
+:root{color-scheme:light;--bg:#f4f6f9;--card:#fff;--card2:#f8fafc;--line:#e5e8ee;--line2:#eef1f5;--ink:#1e293b;--mute:#64748b;--me:#0f766e;--meink:#fff;--ag:#fff;--soft:#e6f4f2;--hover:#f6f8fa;--av:#0f766e;--chatbg:#ededed;--wme:#95ec69;--wmeink:#111;--wag:#fff;--wagink:#111}
+[data-theme=dark]{color-scheme:dark;--bg:#0b1120;--card:#121a2b;--card2:#0f1726;--line:#1f2a3e;--line2:#18223a;--ink:#e2e8f0;--mute:#94a3b8;--me:#14b8a6;--meink:#04201d;--ag:#18223a;--soft:#0f2e2c;--hover:#152036;--av:#0d9488;--chatbg:#111;--wme:#3eb575;--wmeink:#0b0b0b;--wag:#2c2c2c;--wagink:#e5e5e5}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+.app{display:flex;height:100dvh}
+.side{width:260px;flex:none;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column}
+.side h1{font-size:15px;margin:0;padding:0 16px;height:58px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.side h1 a{font-size:12px;color:var(--mute);text-decoration:none;font-weight:400}
+.side h1 a:hover{color:var(--me)}
+.embed .side h1 a{display:none}
+.agents{overflow:auto;flex:1}
+.ag{display:flex;gap:10px;padding:12px 14px;cursor:pointer;border-bottom:1px solid var(--line2);align-items:center;border-left:3px solid transparent}
+.ag:hover{background:var(--hover)}.ag.on{background:var(--soft);border-left-color:var(--me)}
+.ag.offline:not(.on){background:#f1f5f9}.ag.offline:hover{background:#e2e8f0}
+.ag.offline.on{background:#e2e8f0;border-left-color:#475569}
+[data-theme=dark] .ag.offline:not(.on){background:rgba(148,163,184,.12)}
+[data-theme=dark] .ag.offline:hover,[data-theme=dark] .ag.offline.on{background:rgba(148,163,184,.2)}
+[data-theme=dark] .ag.offline.on{border-left-color:#cbd5e1}
+.av{width:38px;height:38px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;background:var(--av);position:relative;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.av .dot{position:absolute;right:0;bottom:0;width:10px;height:10px;border-radius:50%;border:2px solid var(--card);background:#22c55e;z-index:2}
+.av .dot.offline{background:#9ca3af}
+.av.off{filter:grayscale(1) brightness(.72);opacity:1;box-shadow:0 0 0 2px #64748b;transition:filter .3s,opacity .3s}
+[data-theme=dark] .av.off{box-shadow:0 0 0 2px #cbd5e1}
+.ag .t{flex:1;min-width:0}
+.ag .n{display:flex;justify-content:space-between;font-weight:600}
+.ag .n small{font-weight:400;color:var(--mute)}
+.ag .agent-name{display:inline-flex;align-items:center;gap:6px;flex:1;min-width:0}
+.ag .agent-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag .off-tag{display:inline-flex;align-items:center;flex:none;border:1px solid #475569;border-radius:5px;padding:0 6px;background:#475569;color:#fff;font-size:11px;font-weight:700;line-height:19px;letter-spacing:.03em}
+[data-theme=dark] .ag .off-tag{border-color:#cbd5e1;background:#cbd5e1;color:#0f172a}
+.ag .l{color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ag .badge{background:#dc2626;color:#fff;border-radius:9px;font-size:11px;padding:0 6px;margin-left:4px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--chatbg)}
+html.glass .main{background:var(--card2)}
+.head{background:var(--card);border-bottom:1px solid var(--line);padding:0 16px;height:58px;display:flex;align-items:center;gap:10px}
+.head .back{display:none;border:0;background:none;cursor:pointer;color:var(--ink);width:34px;height:34px;margin-left:-8px;padding:0;align-items:center;justify-content:center;flex:none}
+.head svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.head .back svg{width:22px;height:22px}
+.head .ht{flex:1;min-width:0}
+.head .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.head .st{color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msgs{flex:1;overflow:auto;padding:16px}
+.row{display:flex;margin:12px 0;gap:10px;align-items:flex-start}
+.row.me{flex-direction:row-reverse}
+.row.hit .bub,.sys.hit span,.wcard.hit{box-shadow:0 0 0 3px rgba(245,158,11,.75);transition:box-shadow .3s}
+.col{display:flex;flex-direction:column;align-items:flex-start;max-width:min(70%,620px);min-width:0}
+.row.me .col{align-items:flex-end}
+.bub{position:relative;padding:9px 12px;border-radius:5px;background:var(--wag);color:var(--wagink);white-space:pre-wrap;word-break:break-word;line-height:1.55;box-shadow:0 1px 1px rgba(0,0,0,.04)}
+.bub::before{content:"";position:absolute;top:13px;left:-5px;border:5px solid transparent;border-left:0;border-right-color:var(--wag)}
+.row.me .bub{background:var(--wme);color:var(--wmeink)}
+.row.me .bub::before{left:auto;right:-5px;border:5px solid transparent;border-right:0;border-left-color:var(--wme)}
+/* Agent 回复气泡半透明毛玻璃：透出背景壁纸，但保留底色保证文字可读 */
+:root{--wag:rgba(255,255,255,.72)}[data-theme=dark]{--wag:rgba(38,38,38,.62)}
+.row:not(.me) .bub{-webkit-backdrop-filter:blur(10px) saturate(1.2);backdrop-filter:blur(10px) saturate(1.2)}
+.bub img{max-width:240px;max-height:300px;border-radius:4px;display:block;cursor:zoom-in}
+.bub a{color:inherit}
+.meta{font-size:11px;color:var(--mute);margin-top:3px}
+.tray{display:none;gap:8px;padding:8px 10px 0;background:var(--card);border-top:1px solid var(--line);overflow-x:auto}
+.tray.on{display:flex}
+.tray .it{position:relative;flex:none;width:64px;height:64px;border-radius:8px;border:1px solid var(--line);background:var(--surface,#f3f4f6);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mute);overflow:hidden;text-align:center;word-break:break-all;padding:2px}
+.tray .it img{width:100%;height:100%;object-fit:cover}
+.tray .x{position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:12px;line-height:18px;padding:0;cursor:pointer}
+.ava{width:38px;height:38px;border-radius:5px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;color:#fff;background:var(--av);position:relative;overflow:hidden}
+.ava img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ava.me{background:#576b95}
+.day{text-align:center;margin:16px 0 8px}.day span{font-size:12px;color:var(--mute);background:rgba(0,0,0,.05);border-radius:4px;padding:2px 8px}
+[data-theme=dark] .day span{background:rgba(255,255,255,.06)}
+.typing{color:var(--mute);font-size:12px;padding:0 16px 6px;min-height:18px}
+.stream .bub{opacity:.85}
+.bar{background:var(--card);border-top:1px solid var(--line);padding:10px;display:flex;gap:8px;align-items:flex-end;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.bar textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;max-height:160px;min-height:40px;outline:none;background:var(--card2);color:var(--ink)}
+.bar textarea::placeholder{color:var(--mute)}
+.bar textarea:focus{border-color:var(--me);background:var(--card)}
+.bar button{border:0;border-radius:10px;padding:0 16px;height:40px;cursor:pointer;font:inherit;font-weight:600}
+.bar .send{background:var(--me);color:var(--meink)}
+.bar .send:hover{filter:brightness(1.08)}
+.bar .att{background:var(--card2);border:1px solid var(--line);color:var(--mute);padding:0;width:40px;display:flex;align-items:center;justify-content:center}
+.bar .att:hover{color:var(--me);border-color:var(--me)}
+.bar .att svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.empty{color:var(--mute);text-align:center;margin-top:30vh}
+.sec{display:flex;justify-content:space-between;align-items:center;padding:10px 14px 4px;font-size:12px;color:var(--mute)}
+.sec button{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:8px;padding:2px 10px;font:inherit;font-size:12px;cursor:pointer}
+.sec button:hover{border-color:var(--me);color:var(--me)}
+.av.grp{background:#6366f1;font-size:13px}
+.who{font-size:12px;color:var(--mute);margin:0 0 3px 2px}
+.wcard{margin:12px auto;max-width:min(460px,92%);background:var(--panel,#fff);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.wcard b{display:block;font-size:14px;margin-bottom:6px}.wcard p{margin:0;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word;color:var(--ink,inherit)}
+.wcard .wc-b{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}.wcard .wc-b button{border:1px solid var(--line2);background:transparent;color:inherit;border-radius:8px;padding:6px 14px;font-size:13px;cursor:pointer}
+.wcard .wc-b button.primary{background:#0f766e;border-color:#0f766e;color:#fff}.wcard .wc-b button[disabled]{opacity:.5;cursor:default}
+.wcard .wc-d{margin-top:8px;font-size:12px;color:var(--mute)}.wcard .wc-e{margin-top:6px;font-size:12px;color:#dc2626}
+.sys{text-align:center;margin:10px 0}.sys span{display:inline-block;font-size:12px;color:var(--mute);background:var(--line2);border-radius:10px;padding:3px 10px;max-width:86%;white-space:pre-wrap}
+.bub .at{font-weight:600;color:var(--me)}.row.me .bub .at{color:inherit;text-decoration:underline}
+.head .hbtn{margin-left:auto;border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:8px;padding:4px 12px;font:inherit;font-size:12px;cursor:pointer;display:none;align-items:center;gap:5px;white-space:nowrap;flex:none}
+.head .hbtn svg,.head .mbtn svg{width:15px;height:15px}
+.head .hbtn:hover{border-color:var(--me);color:var(--me)}
+.head .mbtn{margin-left:auto;border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:8px;padding:4px 12px;font:inherit;font-size:12px;cursor:pointer;display:none;align-items:center;gap:5px;white-space:nowrap;flex:none}
+.head .mbtn.on{border-color:var(--me);color:var(--me)}
+.head .hbtn+.mbtn,.head .mbtn+.hbtn{margin-left:6px}
+.head .mbtn:hover{border-color:var(--me);color:var(--me)}
+.ck{display:none;width:18px;height:18px;margin:10px 4px 0 0;flex:none;accent-color:#07c160;cursor:pointer}
+.msgs.sel .ck{display:block}.msgs.sel .row,.msgs.sel .sys{cursor:pointer}
+.msgs.sel .sys{display:flex;align-items:center;justify-content:center;gap:6px}.msgs.sel .sys .ck{margin:0}
+.row.me .ck{order:99;margin-right:auto}
+.selbar{display:none;background:var(--card);border-top:1px solid var(--line);padding:10px 14px;gap:10px;align-items:center;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.selbar span{flex:1;color:var(--mute);font-size:13px}
+.selbar button{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:8px;height:34px;padding:0 14px;font:inherit;cursor:pointer}
+.selbar .del{background:#dc2626;border-color:#dc2626;color:#fff}.selbar .del:disabled{opacity:.45;cursor:default}
+.selbar .clr{color:#dc2626;border-color:#dc2626}
+.chips{display:none;gap:6px;padding:6px 10px 0;background:var(--card);flex-wrap:wrap}
+.chips button{white-space:nowrap;flex:none;border:1px solid var(--line);background:var(--card2);color:var(--mute);border-radius:12px;padding:1px 10px;font:inherit;font-size:12px;cursor:pointer}
+.chips button:hover{color:var(--me);border-color:var(--me)}
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:11}
+.dlg{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(380px,92vw);padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+/* 群设置/建群弹窗：毛玻璃模式下只留一点点透，弹窗自身把背后的字模糊掉 */
+html.glass .dlg.wb-solid{background:rgba(255,255,255,.96)}
+html.glass[data-theme=dark] .dlg.wb-solid{background:rgba(18,26,43,.96)}
+html.glass .dlg :is(input[type=text],input[type=number],select,label){background:rgba(127,127,127,.08)}
+.dlg h3{margin:0 0 12px;font-size:15px}
+.dlg input[type=text]{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;background:var(--card2);color:var(--ink);outline:none}
+.dlg input[type=text]:focus{border-color:var(--me)}
+.dlg .grow{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}.dlg .grow label{cursor:default}.dlg select,.dlg input[type=number]{border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:inherit;background:var(--card2);color:var(--ink)}.dlg select{flex:1;min-width:0}.dlg input[type=number]{width:56px}
+.dlg select option,.dlg select optgroup{background-color:var(--card);color:var(--ink)}
+.glead-field{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13px}.glead-field>span{flex:none}
+.glead-picker{position:relative;flex:1;min-width:0;color:var(--ink)}
+.glead-native{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;opacity:0;pointer-events:none}
+.glead-trigger{width:100%;min-height:34px;display:flex;align-items:center;justify-content:space-between;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card2);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.glead-trigger:hover,.glead-trigger[aria-expanded=true]{border-color:var(--me)}.glead-trigger:focus-visible{outline:2px solid var(--me);outline-offset:2px}
+.glead-caret{margin-left:10px;color:var(--mute)}
+.glead-menu{position:absolute;z-index:30;top:calc(100% + 4px);left:0;right:0;max-height:40vh;max-height:min(40vh,260px);overflow:auto;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);box-shadow:0 10px 28px rgba(0,0,0,.22)}
+.glead-menu[hidden]{display:none}html.glass .dlg .glead-menu{background:rgba(255,255,255,.96)}html.glass[data-theme=dark] .dlg .glead-menu{background:rgba(15,23,42,.96)}
+.glead-option{display:block;width:100%;border:0;border-radius:5px;padding:7px 9px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.glead-option:hover,.glead-option[aria-selected=true],.glead-option:focus-visible{background:var(--soft);color:var(--ink);outline:none}
+.dlg .ms{margin:12px 0;display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}
+.dlg label{display:flex;gap:8px;align-items:center;cursor:pointer;padding:6px 8px;border:1px solid var(--line2);border-radius:8px}
+.dlg label small{color:var(--mute)}
+.dlg .tip{font-size:12px;color:var(--mute);margin-bottom:12px}
+.dlg .ops{display:flex;gap:8px;justify-content:flex-end}
+.dlg .ops button{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:8px;padding:6px 14px;font:inherit;cursor:pointer}
+.dlg .ops .ok{background:var(--me);color:var(--meink);border-color:var(--me)}
+.dlg .ops .del{margin-right:auto;color:#dc2626}
+.drop{position:fixed;inset:0;background:rgba(15,118,110,.12);border:3px dashed var(--me);display:none;align-items:center;justify-content:center;font-size:18px;z-index:9}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:10}
+.zoom img{max-width:95vw;max-height:95vh;transition:transform .18s ease-out,box-shadow .18s;will-change:transform}
+.zoom.tilt img{box-shadow:0 30px 80px rgba(0,0,0,.55)}
+@media (max-width:760px){
+  .side{width:100%}.main{display:none}
+  .app.open .side{display:none}.app.open .main{display:flex}
+  .embed .side h1{display:none}
+  .head{height:52px;padding:0 10px;gap:8px}
+  .head .back{display:flex}
+  .head .hbtn,.head .mbtn{width:34px;height:34px;padding:0;justify-content:center;border-radius:9px}
+  .head .hbtn span,.head .mbtn span{display:none}
+  .head .mbtn.on{width:auto;padding:0 10px}.head .mbtn.on span{display:inline}
+  .head .hbtn+.mbtn,.head .mbtn+.hbtn{margin-left:4px}
+  .msgs{padding:10px 10px 14px}
+  .row{gap:8px;margin:10px 0}
+  .ava{width:36px;height:36px;font-size:14px}
+  .col{max-width:calc(100% - 52px)}
+  .bub{font-size:15px;line-height:1.6}
+  .bub img{max-width:min(240px,60vw)}
+  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:6px 10px 2px;-webkit-overflow-scrolling:touch}
+  .chips::-webkit-scrollbar{display:none}
+  .chips button{padding:3px 10px}
+  .bar{padding:8px;gap:6px}
+  .bar textarea{font-size:16px;min-height:40px;padding:8px 10px}
+  .bar .send{padding:0 14px}
+  .ag{padding:12px 14px}
+  .dlg{max-height:88dvh;overflow:auto}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="side">
+    <h1>Agent 聊天 <a href="/" target="_top">← 工作台</a></h1>
+    <div class="agents" id="agents"></div>
+  </aside>
+  <section class="main">
+    <div class="head"><button class="back" id="back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="ht"><div class="nm" id="hname">选一个 Agent</div><div class="st" id="hst"></div></div><button class="mbtn" id="mng" title="管理记录"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><span id="mngT">管理记录</span></button><button class="hbtn" id="gset" title="群设置"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.6 14H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 19.4 9c.3.6.9 1 1.6 1h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/></svg><span>群设置</span></button></div>
+    <div class="msgs" id="msgs"><div class="empty">左边选一个 Agent 开始聊</div></div>
+    <div class="typing" id="typing"></div>
+    <div class="chips" id="chips"></div>
+    <div class="tray" id="tray"></div>
+    <div class="bar">
+      <button class="att" id="attBtn" title="发图片/文件"><svg viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg></button>
+      <input type="file" id="file" hidden multiple>
+      <textarea id="input" rows="1" placeholder="输入消息，Enter 发送，Shift+Enter 换行；可粘贴或拖入图片"></textarea>
+      <button class="send" id="sendBtn">发送</button>
+    </div>
+    <div class="selbar" id="selbar"><span id="selN">点消息勾选</span><button class="clr" id="selClr">清空全部</button><button class="del" id="selDel" disabled>删除</button><button id="selX">完成</button></div>
+  </section>
+</div>
+<div class="drop" id="drop">松手放进待发区</div>
+<div class="zoom" id="zoom"><img id="zoomImg" alt=""></div>
+<div class="mask" id="mask"><div class="dlg wb-solid">
+  <h3 id="dlgT">建群</h3>
+  <input type="text" id="gname" maxlength="30" placeholder="群名，比如 报价组">
+  <div class="ms" id="gms"></div>
+  <div class="grow">
+    <div class="glead-field"><span>管家</span><div class="glead-picker" id="gleadPicker">
+      <select id="glead" class="glead-native" tabindex="-1" aria-hidden="true"></select>
+      <button type="button" class="glead-trigger" id="gleadTrigger" role="combobox" aria-haspopup="listbox" aria-controls="gleadMenu" aria-expanded="false" aria-label="管家"><span id="gleadValue"></span><span class="glead-caret" aria-hidden="true">▾</span></button>
+      <div class="glead-menu" id="gleadMenu" role="listbox" aria-label="选择群聊管家" hidden></div>
+    </div></div>
+    <label>接力上限 <input type="number" id="ghop" min="1" max="20" step="1"> 次</label>
+  </div>
+  <div class="tip">@谁 谁回；不 @ 时：设了管家就只有管家回，由它 @ 成员分派、成员做完自动交回管家；没设管家就所有成员同时干活。Agent 之间 @ 接力，一条消息最多接力上限那么多次。</div>
+  <div class="ops"><button class="del" id="gdel">删除群</button><button id="gcancel">取消</button><button class="ok" id="gok">保存</button></div>
+</div></div>
+<script src="/static/wb-pop.js?v=20261123p1"></script>
+<script src="/static/chat-caretaker-picker.js?v=20261125custom1"></script>
+<script>
+if(window.top!==window)document.documentElement.classList.add('embed');
+// 嵌在工作台里时，告诉外壳「是否在会话里」：手机上外壳据此收起顶部分段切换
+if(window.top!==window){try{const tell=()=>{try{parent.postMessage({wb:'chat-open',open:document.getElementById('app').classList.contains('open')},location.origin)}catch(e){}};addEventListener('DOMContentLoaded',()=>{const a=document.getElementById('app');if(!a)return;new MutationObserver(tell).observe(a,{attributes:true,attributeFilter:['class']});tell()});}catch(e){}}
+(function(){
+const $=id=>document.getElementById(id);
+let selMode=false,sel=new Set();
+// 深链（2026-11-30 全局搜索）：?a=<会话>&msg=<消息号>，依次看外壳页（父窗口）、顶层、自己的地址和 #a=…&msg=…
+function deepParam(k){const src=[];try{src.push(window.parent.location.search)}catch(e){}try{src.push(window.top.location.search)}catch(e){}src.push(location.search,'?'+location.hash.slice(1));for(const s of src){try{const v=new URLSearchParams(s).get(k);if(v)return v}catch(e){}}return ''}
+window.__deepMsg=(function(){const v=deepParam('msg');return /^[0-9]{1,12}$/.test(v)?+v:0})();
+let agents=[],groups=[],cur=(function(){try{const q=window.__deepA=deepParam('a');if(q&&/^[A-Za-z0-9_-]{1,64}$/.test(q)){localStorage.setItem('chat.agent',q);return q}}catch(e){}return localStorage.getItem('chat.agent')||''})(),msgs={},streams={},reads={},typingMap={},whoMap={},hopMax=3,editing=null;
+const isG=id=>String(id).startsWith('g-');
+const gOf=id=>groups.find(g=>g.id===id);
+const narrow=()=>matchMedia('(max-width:760px)').matches;
+const aName=id=>{const a=agents.find(x=>x.id===id);return a?a.name:id};
+const convs=()=>groups.map(g=>({id:g.id,name:g.name,initial:'群',img:'',grp:1,role:'成员 '+g.members.map(aName).join('、'),time:g.time,lastText:g.lastText})).concat(agents);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const linkify=s=>esc(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');
+const fmtT=ts=>{const d=new Date(ts*1000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const fmtD=ts=>{const d=new Date(ts*1000);return (d.getMonth()+1)+'月'+d.getDate()+'日'};
+const fmtFull=ts=>{const d=new Date(ts*1000);return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 '+fmtT(ts)};
+const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+async function api(path,body){
+  const opt=body?{method:'POST',headers:{'Content-Type':'application/json','X-WB':'1'},body:JSON.stringify(body),credentials:'same-origin'}:{credentials:'same-origin'};
+  const r=await fetch(path,opt);
+  if(r.status===401){top.location.href='/login?next=/chat';throw new Error('unauthorized')}
+  return r.json();
+}
+function unread(a){const m=msgs[a.id]||[];const ru=(reads[a.id]||{}).user||0;return m.filter(x=>x.from!=='user'&&x.id>ru).length}
+function item(a){
+    const u=a.id===cur?0:unread(a);
+    const offline=!a.grp&&a.status==='offline';
+    return `<div class="ag${a.id===cur?' on':''}${offline?' offline':''}" data-id="${esc(a.id)}">
+      <div class="av${a.grp?' grp':''}${offline?' off':''}"${offline?' title="已掉线"':''}><span>${esc(a.initial)}</span>${a.grp?'':`<img src="${esc(a.img)}" alt="" onerror="this.remove()"><i class="dot ${a.status==='offline'?'offline':''}"></i>`}</div>
+      <div class="t"><div class="n"><span class="agent-name"><span class="agent-title">${esc(a.name)}</span>${offline?'<span class="off-tag" title="Agent 当前离线">离线</span>':''}${u?`<span class="badge">${u}</span>`:''}</span><small>${esc(a.time||'')}</small></div>
+      <div class="l">${esc(a.lastText||a.role)}</div></div></div>`}
+function renderAgents(){
+  const gs=convs().filter(c=>c.grp);
+  $('agents').innerHTML='<div class="sec"><span>群聊</span><button id="newg">＋ 建群</button></div>'+(gs.length?gs.map(item).join(''):'<div class="sec" style="padding-top:0">还没有群，建一个把 Agent 拉进来</div>')+
+    '<div class="sec"><span>单聊</span></div>'+agents.map(item).join('');
+  document.querySelectorAll('.ag').forEach(el=>el.onclick=()=>open(el.dataset.id));
+  $('newg').onclick=e=>{e.stopPropagation();dlg(null)};
+}
+const cardErr={};
+function renderMsgs(){
+  if(!cur){return}
+  const box=$('msgs'),atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+  const list=msgs[cur]||[];let html='',lastTs=0;const grp=isG(cur),g=gOf(cur);
+  const ra=(reads[cur]||{}).agent||0;
+  const ava=(id)=>{const a=agents.find(x=>x.id===id);const ini=a?a.initial:(id==='工作台'?'台':(id||'?').slice(0,1));return `<div class="ava"><span>${esc(ini)}</span>${a&&a.img?`<img src="${esc(a.img)}" alt="" onerror="this.remove()">`:''}</div>`};
+  for(const m of list){
+    if(!lastTs||m.ts-lastTs>300){html+=`<div class="day"><span>${fmtFull(m.ts)}</span></div>`}
+    lastTs=m.ts;
+    const me=m.from==='user';let body='';
+    const ck=`<input type="checkbox" class="ck"${sel.has(m.id)?' checked':''}>`;
+    if(m.card){const c=m.card;html+=`<div class="wcard" data-id="${m.id}">${ck}<b>${esc(c.title||'')}</b><p>${linkify((m.text||'').replace(/^【[^】]*】/,''))}</p>`+
+      (c.done?`<div class="wc-d">✓ ${esc(c.done)} · ${fmtT(m.ts)}</div>`:`<div class="wc-b">${(c.buttons||[]).map(b=>`<button class="${esc(b[2]||'')}" data-card="${esc(b[0])}">${esc(b[1])}</button>`).join('')}</div>`)+
+      (cardErr[m.id]?`<div class="wc-e">${esc(cardErr[m.id])}</div>`:'')+`</div>`;continue}
+    if(m.from==='工作台'&&(grp||(m.text||'').length<=120)){html+=`<div class="sys" data-id="${m.id}">${ck}<span>${esc((m.text||'').replace(/^【工作台】/,''))}</span></div>`;continue}
+    if(m.image)body+=`<img src="${esc(m.image)}" alt="图片" data-zoom>`;
+    if(m.file)body+=`<a href="${esc(m.file.url)}" target="_blank" rel="noopener">📄 ${esc(m.file.name)}</a> <small>${m.file.size?fmtSize(m.file.size):''}</small>`;
+    if(m.text)body+=(body?'<br>':'')+(grp?linkify(m.text).replace(/@([^\s@，,：:。！!？?]+)/g,'<span class="at">@$1</span>'):linkify(m.text));
+    let tip='';
+    if(grp){const to=m.to||[];tip=me?(to.length&&g&&to.length<g.members.length?'给 '+to.map(aName).join('、'):''):(to.length?'接力给 '+to.map(aName).join('、'):'')}
+    else if(me)tip=m.id<=ra?'已读':'未读';
+    tip=fmtT(m.ts)+(tip?' · '+tip:'');
+    const a=agents.find(x=>x.id===m.from);
+    html+=`<div class="row${me?' me':''}" data-id="${m.id}">${ck}${me?'<div class="ava me">我</div>':ava(m.from)}<div class="col">${grp&&!me?`<div class="who">${esc(a?a.name:m.from)}</div>`:''}<div class="bub">${body}</div>${tip?`<div class="meta">${tip}</div>`:''}</div></div>`;
+  }
+  const s=streams[cur];
+  if(s&&s.text)html+=`<div class="row stream">${ava(cur)}<div class="col"><div class="bub">${linkify(s.text)}▍</div><div class="meta">正在输入…</div></div></div>`;
+  box.innerHTML=html||'<div class="empty">还没有消息，说点什么吧</div>';
+  box.querySelectorAll('[data-zoom]').forEach(i=>i.onclick=()=>zoomOpen(i));
+  if(window.__hitId){const h=box.querySelector('[data-id="'+window.__hitId+'"]');if(h)h.classList.add('hit')}
+  if(atBottom||renderMsgs.force){box.scrollTop=box.scrollHeight;renderMsgs.force=false}
+}
+function renderHead(){
+  const g=gOf(cur);
+  $('gset').style.display=g?'flex':'none';$('mng').style.display=cur?'flex':'none';
+  $('chips').style.display=g&&!selMode?'flex':'none';
+  if(g){
+    $('hname').textContent=g.name+'（'+g.members.length+'）';
+    const ld=g.lead&&g.members.includes(g.lead)?g.lead:'';
+    const full='成员 '+g.members.map(id=>{const a=agents.find(x=>x.id===id);return aName(id)+(id===ld?'(管家)':'')+(a&&a.status==='offline'?'(离线)':'')}).join('、')+(ld?' · 不@只找管家 '+aName(ld):' · @谁谁回，不@大家都回');
+    $('hst').textContent=narrow()?(ld?'管家 '+aName(ld)+' · ':'')+g.members.length+' 位成员'+(ld?'':' · 不@大家都回'):full;$('hst').title=full;
+    $('chips').innerHTML=g.members.map(id=>`<button data-at="${esc(aName(id))}">@${esc(aName(id))}</button>`).join('')+'<button data-at="全部">@全部</button>';
+    $('chips').querySelectorAll('button').forEach(b=>b.onclick=()=>{const t=$('input');const v=t.value;const ins='@'+b.dataset.at+' ';const p=t.selectionStart??v.length;t.value=v.slice(0,p)+ins+v.slice(p);t.focus();t.selectionStart=t.selectionEnd=p+ins.length;autoGrow()});
+    const w=(whoMap[cur]||[]).map(aName);
+    $('typing').textContent=w.length?w.join('、')+' 正在输入…':'';
+    return;
+  }
+  const a=agents.find(x=>x.id===cur);
+  $('hname').textContent=a?a.name:'选一个 Agent';
+  $('hst').textContent=a?(a.role+' · '+a.statusText):'';
+  $('typing').textContent=typingMap[cur]?(a?a.name:'')+' 正在输入…':'';
+}
+function lastOf(id){const l=msgs[id]||[];const m=l[l.length-1];return m?{time:fmtT(m.ts),lastText:(m.from!=='user'&&m.from!=='工作台'&&isG(id)?aName(m.from)+'：':'')+((m.text||'').replace(/^【工作台】/,'').slice(0,40)||(m.image?'[图片]':'[文件]'))}:{}}
+// 弹窗 3D 弹出：从点的那个按钮位置由小放大、带一点立体翻转；关闭时缩回去
+let popSrc=null;document.addEventListener('pointerdown',e=>{popSrc=e.target.closest('button,.ag,a')||e.target},true);
+// 动画本体在 static/wb-pop.js（全站共用一份）；没加载到就直接显示/隐藏
+const popOpt=mask=>({show:()=>{mask.style.display='flex'},hide:()=>{mask.style.display='none'},isOpen:()=>mask.style.display!=='none'&&mask.style.display!=='',
+  maskIn:[{backgroundColor:'rgba(0,0,0,0)'},{backgroundColor:'rgba(0,0,0,.35)'}],maskOut:[{backgroundColor:'rgba(0,0,0,.35)'},{backgroundColor:'rgba(0,0,0,0)'}]});
+function popIn(mask,box){const from=popSrc;box._popFrom=from;if(window.WBPop)WBPop.open(mask,box,from,popOpt(mask));else mask.style.display='flex'}
+function popOut(mask,box){if(window.WBPop)WBPop.close(mask,box,box._popFrom,popOpt(mask));else mask.style.display='none'}
+function dlg(g){
+  editing=g?g.id:null;
+  $('dlgT').textContent=g?'群设置':'建群';
+  $('gname').value=g?g.name:'';
+  $('gdel').style.display=g?'block':'none';
+  $('ghop').value=(g&&g.hop_max)||hopMax;
+  $('gms').innerHTML=agents.map(a=>`<label><input type="checkbox" value="${esc(a.id)}"${(g?g.members.includes(a.id):true)?' checked':''}> <b>${esc(a.name)}</b> <small>${esc(a.role||'')}</small></label>`).join('');
+  const fillLead=()=>{const keep=$('glead').value||(g&&g.lead)||'';const ms=[...$('gms').querySelectorAll('input:checked')].map(i=>i.value);
+    $('glead').innerHTML='<option value="">不设（大家都回）</option>'+ms.map(id=>`<option value="${esc(id)}"${id===keep?' selected':''}>${esc(aName(id))}</option>`).join('');window.ChatCaretakerPicker.sync()};
+  $('glead').innerHTML='';fillLead();$('gms').querySelectorAll('input').forEach(i=>i.onchange=fillLead);
+  popIn($('mask'),document.querySelector('#mask .dlg'));setTimeout(()=>$('gname').focus(),30);
+}
+async function saveG(){
+  const members=[...$('gms').querySelectorAll('input:checked')].map(i=>i.value);
+  const r=await api('/api/chat/group/save',{id:editing||'',name:$('gname').value.trim(),members,lead:$('glead').value,hop_max:+$('ghop').value||hopMax});
+  if(!r.ok){alert(r.msg||'保存失败');return}
+  popOut($('mask'),document.querySelector('#mask .dlg'));
+  await refreshAgents();await open(r.group.id);
+}
+$('gok').onclick=saveG;
+$('gcancel').onclick=()=>popOut($('mask'),document.querySelector('#mask .dlg'));
+$('gname').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)saveG()});
+$('gdel').onclick=async()=>{const g=gOf(editing);if(!g||!confirm('删除群「'+g.name+'」？聊天记录会改名备份，不再显示。'))return;
+  const r=await api('/api/chat/group/delete',{id:g.id});if(!r.ok){alert(r.msg||'删除失败');return}
+  popOut($('mask'),document.querySelector('#mask .dlg'));cur='';localStorage.removeItem('chat.agent');await refreshAgents();if(cur)open(cur)};
+$('gset').onclick=()=>{const g=gOf(cur);if(g)dlg(g)};
+function setSel(on){selMode=on;sel.clear();$('msgs').classList.toggle('sel',on);$('selbar').style.display=on?'flex':'none';document.querySelector('.bar').style.display=on?'none':'flex';$('chips').style.display=!on&&gOf(cur)?'flex':'none';$('mngT').textContent=on?'退出管理':'管理记录';$('mng').classList.toggle('on',on);updSel();renderMsgs()}
+function updSel(){$('selN').textContent=sel.size?'已选 '+sel.size+' 条':'点消息勾选';$('selDel').disabled=!sel.size}
+$('mng').onclick=()=>setSel(!selMode);$('selX').onclick=()=>setSel(false);
+$('msgs').addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-card]');if(!b||selMode)return;
+  const w=b.closest('.wcard'),id=+w.dataset.id,op=b.dataset.card,conv=cur;
+  if(op==='enable'&&!confirm('启用后它会作为正式插件运行（旧版本会自动备份）。确定启用？'))return;
+  if(op==='approve'&&b.textContent==='确认执行'&&!confirm('确定执行这个高风险操作？'))return;
+  w.querySelectorAll('button').forEach(x=>x.disabled=true);
+  let r;try{r=await api('/api/chat/card',{conv:conv,id:id,op:op})}catch(_){r={ok:false,msg:'网络不通，稍后再点'}}
+  const m=(msgs[conv]||[]).find(x=>x.id===id);if(m&&r.card)m.card=r.card;
+  if(r.ok)delete cardErr[id];else cardErr[id]=r.msg||'没成功';
+  renderMsgs()});
+$('msgs').addEventListener('click',e=>{if(!selMode)return;const r=e.target.closest('[data-id]');if(!r)return;if(e.target.tagName==='A'||e.target.hasAttribute('data-zoom'))e.preventDefault();e.stopPropagation();
+  const id=+r.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);const c=r.querySelector('.ck');if(c)c.checked=sel.has(id);updSel()},true);
+function dropMsgs(conv,ids,all){if(all)msgs[conv]=[];else{const s2=new Set(ids);msgs[conv]=(msgs[conv]||[]).filter(m=>!s2.has(m.id))}
+  const a=agents.find(x=>x.id===conv)||gOf(conv);if(a){const l=(msgs[conv]||[]).slice(-1)[0];if(isG(conv))Object.assign(a,lastOf(conv));else Object.assign(a,{time:l?fmtT(l.ts):'',lastText:l?((l.text||'').slice(0,40)||(l.image?'[图片]':'[文件]')):''})}
+  if(conv===cur){ids&&ids.forEach(i=>sel.delete(i));if(all)sel.clear();updSel();renderMsgs()}renderAgents()}
+$('selDel').onclick=async()=>{if(!sel.size)return;if(!confirm('删除选中的 '+sel.size+' 条消息？删了找不回来。'))return;const ids=[...sel];
+  const r=await api('/api/chat/delete',{agent:cur,ids});if(!r.ok){alert('删除失败：'+(r.msg||''));return}dropMsgs(cur,ids,false)};
+$('selClr').onclick=async()=>{const n=(msgs[cur]||[]).length;if(!n){alert('这里没有记录');return}const nm=(gOf(cur)||agents.find(x=>x.id===cur)||{}).name||cur;
+  if(!confirm('清空和「'+nm+'」的全部 '+n+' 条聊天记录？删了找不回来。'))return;if(!confirm('再确认一次：真的全部清空？'))return;
+  const r=await api('/api/chat/clear',{agent:cur});if(!r.ok){alert('清空失败：'+(r.msg||''));return}dropMsgs(cur,null,true);setSel(false)};
+function markRead(){
+  const list=msgs[cur]||[];if(!list.length)return;
+  const up=list[list.length-1].id;
+  if(((reads[cur]||{}).user||0)>=up)return;
+  reads[cur]=Object.assign({},reads[cur],{user:up});
+  api('/api/chat/read',{agent:cur,up_to:up}).catch(()=>{});
+}
+async function load(aid){
+  const r=await api('/api/chat/messages?agent='+encodeURIComponent(aid));
+  if(r.ok){msgs[aid]=r.messages;reads[aid]=r.read}
+}
+async function open(aid){
+  if(selMode)setSel(false);cur=aid;localStorage.setItem('chat.agent',aid);$('app').classList.add('open');
+  renderAgents();renderHead();renderMsgs.force=true;
+  await load(aid);renderMsgs.force=true;renderMsgs();renderAgents();markRead();$('input').focus();
+}
+async function refreshAgents(){
+  const r=await api('/api/chat/agents');if(!r.ok)return;
+  agents=r.agents;groups=r.groups||[];hopMax=r.hop_max||3;
+  await Promise.all(convs().map(a=>load(a.id)));
+  groups.forEach(g=>Object.assign(g,lastOf(g.id)));
+  if(!cur||!convs().some(a=>a.id===cur))cur=convs().length?convs()[0].id:'';
+  renderAgents();renderHead();
+}
+// 选的图片/文件先放进待发区，和文字一起点「发送」才发出去
+let pend=[];
+function renderTray(){
+  const t=$('tray');t.classList.toggle('on',pend.length>0);
+  t.innerHTML=pend.map((p,i)=>`<div class="it">${p.img?`<img src="${p.img}" alt="">`:esc(p.file.name||'文件')}<button class="x" data-i="${i}">×</button></div>`).join('');
+}
+$('tray').onclick=e=>{const b=e.target.closest('.x');if(!b)return;const p=pend.splice(+b.dataset.i,1)[0];if(p&&p.img)URL.revokeObjectURL(p.img);renderTray()};
+function upload(file){
+  if(!cur)return;
+  if(file.size>10*1024*1024){alert('单个文件不能超过 10MB');return}
+  if(pend.length>=9){alert('一次最多 9 个');return}
+  pend.push({file,img:/^image\//.test(file.type)?URL.createObjectURL(file):''});renderTray();$('input').focus();
+}
+const readURL=f=>new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=no;fr.readAsDataURL(f)});
+async function send(){
+  const t=$('input').value.trim();if((!t&&!pend.length)||!cur)return;
+  $('sendBtn').disabled=true;
+  try{
+    const list=pend.slice();
+    for(let i=0;i<list.length;i++){
+      const f=list[i].file,last=i===list.length-1;
+      const r=await api('/api/chat/upload',{agent:cur,filename:f.name||'paste.png',mime:f.type,data:await readURL(f),text:last?t:'',route:t});
+      if(!r.ok){alert('上传失败：'+(r.msg||''));return}
+      pend.splice(pend.indexOf(list[i]),1);if(list[i].img)URL.revokeObjectURL(list[i].img);renderTray();
+    }
+    if(!list.length){const r=await api('/api/chat/send',{agent:cur,text:t});if(!r.ok){alert('发送失败：'+(r.msg||''));return}}
+    $('input').value='';autoGrow();typingSent=0;await load(cur);renderMsgs.force=true;renderMsgs();renderAgents()
+  }catch(e){alert('发送失败')}finally{$('sendBtn').disabled=false}
+}
+// 告诉工作台「我还在打字」，连着补的话会等你打完一起交给 AI
+let typingSent=0;
+$('input').addEventListener('input',()=>{if(!cur||!$('input').value.trim())return;const n=Date.now();if(n-typingSent>2500){typingSent=n;api('/api/chat/typing',{agent:cur}).catch(()=>{})}});
+function autoGrow(){const t=$('input');t.style.height='auto';t.style.height=Math.min(160,t.scrollHeight)+'px'}
+$('input').addEventListener('input',autoGrow);
+$('input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
+$('sendBtn').onclick=send;
+$('attBtn').onclick=()=>$('file').click();
+$('file').onchange=e=>{[...e.target.files].forEach(upload);e.target.value=''};
+$('back').onclick=()=>$('app').classList.remove('open');
+if(narrow())$('input').placeholder='发消息…';
+addEventListener('resize',()=>{$('input').placeholder=narrow()?'发消息…':'输入消息，Enter 发送，Shift+Enter 换行；可粘贴或拖入图片';renderHead()});
+// 看大图：从缩略图原位置由小慢慢放大（FLIP），关闭时缩回原处
+let zoomFrom=null;
+function zoomRect(t){const z=$('zoomImg').getBoundingClientRect(),r=t.getBoundingClientRect();
+  return `translate(${r.left+r.width/2-(z.left+z.width/2)}px,${r.top+r.height/2-(z.top+z.height/2)}px) scale(${r.width/(z.width||1)})`;}
+function zoomOpen(t){const im=$('zoomImg'),zb=$('zoom');zoomFrom=t;im.src=t.src;zb.style.display='flex';
+  const go=()=>{if(!im.animate)return;const from=zoomRect(t);
+    im.animate([{transform:from,opacity:.6,borderRadius:'4px'},{transform:'none',opacity:1,borderRadius:'0'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});
+    zb.animate([{backgroundColor:'rgba(0,0,0,0)'},{backgroundColor:'rgba(0,0,0,.85)'}],{duration:300,easing:'ease-out'});};
+  if(im.complete&&im.naturalWidth)go();else im.onload=()=>{im.onload=null;go();};}
+// 看大图时鼠标移动：图片跟着鼠标立体倾斜（仅鼠标设备）
+if(matchMedia('(hover:hover) and (pointer:fine)').matches){
+  $('zoom').addEventListener('mousemove',e=>{const im=$('zoomImg');if(!zoomFrom)return;const r=im.getBoundingClientRect();if(!r.width)return;
+    const x=Math.max(-1,Math.min(1,(e.clientX-(r.left+r.width/2))/(r.width/2))),y=Math.max(-1,Math.min(1,(e.clientY-(r.top+r.height/2))/(r.height/2)));
+    $('zoom').classList.add('tilt');im.style.transform=`perspective(1000px) rotateY(${(x*10).toFixed(2)}deg) rotateX(${(-y*10).toFixed(2)}deg) scale(1.02)`;});
+  $('zoom').addEventListener('mouseleave',()=>{$('zoomImg').style.transform='';$('zoom').classList.remove('tilt');});
+}
+$('zoom').onclick=()=>{const im=$('zoomImg'),zb=$('zoom'),t=zoomFrom;zoomFrom=null;$('zoom').classList.remove('tilt');im.style.transition='none';im.style.transform='';
+  if(!im.animate||!t||!t.isConnected){zb.style.display='none';return;}
+  const to=zoomRect(t);
+  im.animate([{transform:'none',opacity:1},{transform:to,opacity:.6}],{duration:280,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'});
+  const a=zb.animate([{backgroundColor:'rgba(0,0,0,.85)'},{backgroundColor:'rgba(0,0,0,0)'}],{duration:280,easing:'ease-in',fill:'forwards'});
+  a.onfinish=()=>{zb.style.display='none';im.style.transition='';im.getAnimations().forEach(x=>x.cancel());a.cancel();};};
+document.addEventListener('paste',e=>{const fs=[...(e.clipboardData||{}).files||[]];if(fs.length){e.preventDefault();fs.forEach(upload)}});
+let dragN=0;
+document.addEventListener('dragenter',e=>{e.preventDefault();dragN++;$('drop').style.display='flex'});
+document.addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;$('drop').style.display='none'}});
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();dragN=0;$('drop').style.display='none';[...e.dataTransfer.files].forEach(upload)});
+function sse(){
+  if(sse.es)return;
+  const es=new EventSource('/api/chat/stream');sse.es=es;
+  es.addEventListener('hello',e=>{const d=JSON.parse(e.data);
+    // 工作台更新过（重连后页面版本变了）就自动刷新，免得手机上一直开着旧页面
+    if(d.build){if(window._cb&&window._cb!==d.build&&!$('input').value.trim()&&!pend.length){location.reload();return}window._cb=d.build}typingMap=d.typing||{};whoMap=d.who||{};Object.assign(reads,d.read||{});
+    streams={};for(const k in (d.stream||{}))streams[k]=d.stream[k];renderHead();renderMsgs()});
+  es.addEventListener('message',e=>{const d=JSON.parse(e.data);const l=msgs[d.agent]=msgs[d.agent]||[];
+    if(!l.some(m=>m.id===d.message.id))l.push(d.message);
+    if(d.message.from!=='user'&&streams[d.agent])delete streams[d.agent];
+    const a=agents.find(x=>x.id===d.agent)||gOf(d.agent);if(a){Object.assign(a,isG(d.agent)?lastOf(d.agent):{time:fmtT(d.message.ts),lastText:(d.message.text||'').slice(0,40)||(d.message.image?'[图片]':'[文件]')})}
+    if(d.agent===cur){renderMsgs();if(!document.hidden)markRead()}renderAgents()});
+  es.addEventListener('deleted',e=>{const d=JSON.parse(e.data);dropMsgs(d.agent,d.ids,d.all)});
+  es.addEventListener('typing',e=>{const d=JSON.parse(e.data);typingMap[d.agent]=d.typing;if(d.who)whoMap[d.agent]=d.who;renderHead()});
+  es.addEventListener('read',e=>{const d=JSON.parse(e.data);reads[d.agent]={user:d.user,agent:d.agent_read};if(d.agent===cur)renderMsgs()});
+  es.addEventListener('stream',e=>{const d=JSON.parse(e.data);if(d.done)delete streams[d.agent];else streams[d.agent]={stream_id:d.stream_id,text:d.text};if(d.agent===cur)renderMsgs()});
+  es.addEventListener('agent_status',()=>api('/api/chat/agents').then(r=>{if(r.ok){agents=r.agents;groups=(r.groups||[]).map(g=>Object.assign(g,lastOf(g.id)));renderAgents();renderHead()}}).catch(()=>{}));
+  // 同一会话可见标签页超过上限时，服务端先发 kicked 再断开（L6）：别立刻重连去挤掉别的页，改成每 15 秒拉一次，
+  // 等本页重新回到前台、或 60～90 秒后再试 SSE。
+  es.addEventListener('kicked',()=>{if(sse.es!==es)return;sse.kicked=true;es.close();sse.es=null;kickedPoll();
+    clearTimeout(sse.retryT);sse.retryT=setTimeout(()=>{if(sse.kicked&&!document.hidden)resumeSse()},60000+Math.floor(Math.random()*30000))});
+  es.onerror=()=>{if(sse.es!==es)return;es.close();sse.es=null;if(sse.kicked)return;clearTimeout(sse.retryT);sse.retryT=setTimeout(sse,3000)};
+}
+function kickedPoll(){clearInterval(sse.pollT);sse.pollT=setInterval(()=>{if(!sse.kicked){clearInterval(sse.pollT);return}
+  if(document.hidden)return;refreshAgents().then(()=>{if(cur){renderMsgs();renderHead()}}).catch(()=>{})},15000)}
+function resumeSse(){if(!sse.kicked)return;sse.kicked=false;clearInterval(sse.pollT);clearTimeout(sse.retryT);if(!sse.es)sse()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sse.kicked)resumeSse()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)markRead()});
+setInterval(()=>document.hidden||api('/api/chat/agents').then(r=>{if(r.ok){agents=r.agents.map(a=>Object.assign(a,{}));groups=(r.groups||[]).map(g=>Object.assign(g,lastOf(g.id)));renderAgents();renderHead()}}).catch(()=>{}),30000);
+// 跳到搜索命中的那条消息：滚到中间并闪一下（消息不在了就提示一句）
+function focusMsg(){const id=window.__deepMsg;if(!id||!cur||window.__deepA!==cur)return;window.__deepMsg=0;const el=$('msgs').querySelector('[data-id="'+id+'"]');
+  if(!el){const t=document.createElement('div');t.className='sys';t.innerHTML='<span>要定位的消息已不在了（可能被删除）</span>';$('msgs').appendChild(t);return}
+  el.scrollIntoView({block:'center'});el.classList.add('hit');window.__hitId=id;setTimeout(()=>{window.__hitId=0;const h=$('msgs').querySelector('.hit');if(h)h.classList.remove('hit')},2600)}
+refreshAgents().then(async()=>{if(cur){if(innerWidth>760||(window.__deepA&&window.__deepA===cur)){await open(cur);focusMsg()}else{renderAgents()}}sse()});
+})();
+</script>
+</body>
+</html>

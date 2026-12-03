@@ -1,0 +1,48 @@
+/* Agent 待确认弹窗 + 设置页总开关（2026-12-02 二期，static/agent-confirm.js）。弹窗沿用 .cd-modal / .cd-modal-box，3D 动画用 WBPop；
+   压在别的弹窗上面（z-index 高于 .cd-modal 的 50 和播放器），手机 ≤600px 是底部抽屉 */
+.ac-modal{z-index:120}
+.ac-box{width:min(480px,94vw);max-height:min(86vh,720px);display:flex;flex-direction:column;gap:8px;box-sizing:border-box;overflow:auto;-webkit-overflow-scrolling:touch}
+.ac-top{display:flex;align-items:center;gap:8px}
+.ac-kicker{flex:1;min-width:0;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--warn,#b45309)}
+[data-theme=dark] .ac-kicker{color:#fbbf24}
+:root:not([data-theme=dark]) .ac-kicker{color:#92400e}
+.ac-x{flex:none;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:22px;line-height:1;cursor:pointer}
+.ac-x:hover{background:var(--panel2);color:var(--text)}
+.ac-box h3{margin:0;font-size:17px;line-height:1.5;color:var(--text);overflow-wrap:anywhere;word-break:normal}
+.ac-what{display:block;font-weight:700}
+.ac-why{font-size:13px;line-height:1.6;color:var(--text);overflow-wrap:anywhere}
+.ac-params{margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);
+  font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;max-height:220px;overflow:auto}
+.ac-params[hidden]{display:none}
+.ac-meta{font-size:12px;color:var(--muted);line-height:1.5}
+.ac-btns{display:flex;gap:8px;margin-top:4px}
+.ac-btns button{flex:1;min-width:0;height:40px;border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.ac-deny{border:1px solid var(--line);background:var(--panel);color:var(--text)}
+.ac-deny:hover:not([disabled]){border-color:var(--muted)}
+.ac-ok{border:1px solid var(--brand);background:var(--brand);color:#fff}
+[data-theme=dark] .ac-ok{color:#04201d}
+.ac-ok:hover:not([disabled]){filter:brightness(1.08)}
+.ac-btns button[disabled]{opacity:.7;cursor:default}
+.ac-x:focus-visible,.ac-btns button:focus-visible,.ac-pill:focus-visible,.ac-set button.ac-sw:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.ac-pill{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:45;height:36px;padding:0 14px;border:1px solid #b45309;border-radius:999px;
+  background:#fffbeb;color:#78350f;font:inherit;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+[data-theme=dark] .ac-pill{background:#352a10;color:#fde68a;border-color:#fbbf24}
+.ac-pill[hidden]{display:none}
+@media (max-width:600px){
+  .ac-modal.open{align-items:flex-end}
+  .ac-box{width:100vw;max-height:88vh;border-radius:16px 16px 0 0;padding:16px 14px calc(14px + env(safe-area-inset-bottom))}
+  .ac-pill{bottom:calc(72px + env(safe-area-inset-bottom))}
+}
+/* 设置页总开关：样式同「编辑首页」的开关（home-layout.css .hl-sw）；选择器带上 .ac-set 和 [role=switch]，压过 .ak-card button:not(.btn) */
+.ac-set .ac-row{display:flex;align-items:center;gap:12px}
+.ac-set .ac-lab{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ac-set .ac-lab b{font-size:14px;color:var(--text);overflow-wrap:anywhere}
+.ac-set .ac-lab small{font-size:12.5px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.ac-set button.ac-sw[role=switch]{flex:none;position:relative;width:44px;height:26px;border:0;border-radius:999px;background:#8a96a8;cursor:pointer;padding:0;margin:0;transition:background .15s}
+[data-theme=dark] .ac-set button.ac-sw[role=switch]{background:#64748b}
+.ac-set button.ac-sw[role=switch][aria-checked=true]{background:var(--brand)}
+.ac-set button.ac-sw[role=switch]:hover{border:0}
+.ac-set button.ac-sw[disabled]{opacity:.6;cursor:default}
+.ac-sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.ac-sw[aria-checked=true] i{transform:translateX(18px)}
+@media (prefers-reduced-motion:reduce){.ac-sw,.ac-sw i{transition:none}}

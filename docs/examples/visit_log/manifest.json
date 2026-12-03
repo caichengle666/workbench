@@ -1,0 +1,25 @@
+{
+  "id": "visit_log",
+  "name": "客户拜访",
+  "desc": "记客户拜访和下次跟进日期：跟进日上首页日历，记一次拜访会发事件，可以配联动",
+  "version": "1.0.0",
+  "api_version": 2,
+  "provides": [
+    {"name": "visit_log.list", "mode": "read", "desc": "列出最近的客户拜访（可按客户名筛选）",
+     "schema": {"customer": {"type": "string", "max": 60, "desc": "客户名，包含即可，可省"},
+                "limit": {"type": "integer", "min": 1, "max": 200, "desc": "最多几条，默认 50"}}},
+    {"name": "visit_log.add", "mode": "write", "desc": "记一次客户拜访（可带下次跟进日期）", "rule_action": true,
+     "schema": {"customer": {"type": "string", "required": true, "max": 60, "desc": "客户名"},
+                "note": {"type": "string", "max": 500, "desc": "聊了什么"},
+                "next_date": {"type": "string", "max": 10, "desc": "下次跟进日期 YYYY-MM-DD，可省"}}}
+  ],
+  "emits": [
+    {"name": "visit_log.added", "desc": "记了一次客户拜访",
+     "schema": {"id": {"type": "string", "required": true}, "customer": {"type": "string", "required": true},
+                "note": {"type": "string"}, "next_date": {"type": "string"}},
+     "sample": {"id": "v-1", "customer": "华东客户", "note": "谈了报价", "next_date": "2026-12-05"}}
+  ],
+  "calendar": {"label": "客户跟进", "color": "#2563eb"},
+  "cards": [{"id": "recent", "title": "最近拜访", "capability": "visit_log.list", "type": "table", "every": 300, "params": {"limit": 8}}],
+  "menu": {"title": "拜访", "order": 60}
+}

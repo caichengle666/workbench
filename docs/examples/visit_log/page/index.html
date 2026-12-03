@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>客户拜访</title>
+<style>body{font:14px/1.6 system-ui,sans-serif;margin:0;padding:12px}input,button{font:inherit;padding:6px 8px}
+form{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}li{margin:4px 0}small{opacity:.7}</style>
+</head>
+<body>
+<form id="f"><input name="customer" placeholder="客户名" required><input name="note" placeholder="聊了什么">
+<input name="next_date" type="date"><button>记一笔</button></form>
+<div id="msg"></div>
+<ul id="list"></ul>
+<script src="/plugin-sdk.js"></script>
+<script>
+(function () {
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
+  function load() {
+    WB.call("list", { limit: 20 }).then(function (r) {
+      document.getElementById("list").innerHTML = (r.items || []).map(function (x) {
+        return "<li>" + esc(x.date) + " " + esc(x.customer) + " <small>" + esc(x.note) + (x.next_date ? " · 下次 " + esc(x.next_date) : "") + "</small></li>";
+      }).join("") || "<li>还没有记录</li>";
+    }, function (e) { document.getElementById("msg").textContent = e.message; });
+  }
+  document.getElementById("f").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var f = ev.target;
+    WB.call("add", { customer: f.customer.value, note: f.note.value, next_date: f.next_date.value }).then(function () {
+      f.reset(); load();
+    }, function (e) { document.getElementById("msg").textContent = e.message; });
+  });
+  load();
+})();
+</script>
+</body>
+</html>

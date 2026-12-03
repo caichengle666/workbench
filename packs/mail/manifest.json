@@ -1,0 +1,28 @@
+{
+  "id": "mail",
+  "api_version": 1,
+  "name": "邮箱",
+  "version": "1.5.0",
+  "order": 36,
+  "manager_group": "mine",
+  "desc": "把多个邮箱（可以是多个 Gmail——直接「用 Google 登录」或用应用专用密码，还有 QQ、163、126、腾讯企业邮、其他 IMAP，和自建的 cloud-mail）收到一个统一收件箱：后台自动增量同步，按账号 / 未读筛选、搜索，安全显示 HTML 正文（默认拦远程图片），下载附件；一封邮件点「交给 Agent」就能总结、提取待办；「回复」「转发」写信（可以加附件：上传、从快传选，或带上原信附件），「让 Agent 起草」让 Agent 写成草稿——Agent 只能写草稿，你在「草稿」里检查、点「发送」并在确认框里核对发件账号和收件人后才会发出（Gmail 走 Google 登录的令牌或应用专用密码，QQ / 163 等用授权码，cloud-mail 用它的接口）。新邮件会发事件，可在「联动」里配重要发件人推到手机。",
+  "provides": [
+    "侧栏「邮箱」（/?mode=mail，分段：收件箱 / 账号）",
+    "/api/mail/*（统一收件箱、阅读、附件、账号增删改 / 测试连接、立即同步、设置）",
+    "用 Google 登录（Gmail，OAuth2 + PKCE，部署者在邮箱「设置」里填自己的 Google OAuth 客户端；回调 /api/mail/oauth/callback）",
+    "回信：先草稿、后确认发送（/api/mail/draft*；只有用户在页面确认框里点「确认发送」才发出，Agent / 插件没有发送接口）",
+    "附件和转发：上传附件（/api/mail/att/upload 流式）、从文件快传选、回复 / 转发带原信附件（发送时现取），所有账号类型都能发",
+    "Agent 工具 mail.accounts / list / search / get（读邮件要用户在邮箱设置里允许，或交给 Agent 的那封）",
+    "Agent 工具 mail.draft_save（建 / 改草稿、转发、挂原信附件或用户交给它的快传文件；可撤销，系统设置「让 Agent 直接动手（能撤销的）」打开时直接做、关闭时逐次确认；插件间不能直接调用别人的写能力，需交给 Agent 或联动规则）/ mail.drafts（自己建的草稿）",
+    "删除：读信弹窗「删除」= 移到邮件服务器的垃圾箱（Gmail / QQ / 163 等 IMAP，可撤销）；cloud-mail 没有垃圾箱，是永久删除，先弹确认（/api/mail/trash、/api/mail/untrash）",
+    "Agent 工具 mail.trash（删除一封：IMAP 移到垃圾箱，可撤销、按总开关直接做；cloud-mail 永久删除，每次弹窗确认；读邮件的权限同样管它）",
+    "只读数据 mail（各账号未读数）",
+    "事件 mail.received（新邮件）",
+    "首页卡片「未读邮件」（有待确认的 Agent 草稿时提示数量）、全局搜索「邮件」"
+  ],
+  "backup": [
+    {"path": "data/mail/accounts.json", "category": "plugins"},
+    {"path": "data/mail/drafts.json", "category": "plugins"},
+    {"path": "data/mail/secrets.json", "secret": true}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "id": "mindmap",
+  "api_version": 1,
+  "name": "思维导图",
+  "version": "1.2.0",
+  "order": 30,
+  "manager_group": "mine",
+  "desc": "交互式思维导图：可保存多张导图（切换、新建、复制、改名、最近删除），节点与连线编辑、自动保存、PNG/JSON 导出、Agent 建议审核，以及把一段文字交给 Agent 生成新导图（先预览再创建）。停用不会删除已有数据。",
+  "provides": [
+    "侧栏和手机快捷入口",
+    "思维导图页面",
+    "/api/mindmap、/api/mindmap/agent/* 与 /api/mindmap/gen/*",
+    "/static/mindmap.js 和 /static/mindmap.css"
+  ],
+  "legacy_data_marker": ["data/mindmap.json", "data/mindmaps"]
+}

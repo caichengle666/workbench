@@ -1,0 +1,61 @@
+/* 首页「Agent 最近做了什么」弹窗（2026-12-02）：沿用倒计时弹窗 .cd-modal / .cd-modal-box 和「编辑首页」.hl-btns 的外观，3D 动画用 WBPop */
+/* 首页卡片：右下角「N 条可撤销」是要看的信息，用 --muted（--faint 对白底只有 2.6:1） */
+.aa-card .hc-note,.aa-card .hc-empty{color:var(--muted)}
+.aa-box{width:min(560px,94vw);max-height:min(86vh,760px);display:flex;flex-direction:column;box-sizing:border-box}
+.aa-top{display:flex;align-items:center;gap:8px}.aa-top h3{flex:1;min-width:0;margin:0 0 4px}
+.aa-x{flex:none;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:22px;line-height:1;cursor:pointer}
+.aa-x:hover{background:var(--panel2);color:var(--text)}
+.aa-list{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px}
+.aa-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 10px;padding:10px 12px;border-top:1px solid var(--line);min-width:0}
+.aa-row:first-child{border-top:0}
+.aa-row.aa-hit{background:var(--panel2)}
+.aa-row.aa-sub .aa-sum{color:var(--muted);font-weight:500}
+.aa-main{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.aa-sum{font-size:14px;font-weight:600;line-height:1.45;color:var(--text);overflow-wrap:anywhere;word-break:normal}
+.aa-meta{font-size:12px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.aa-meta a{color:var(--brand);text-decoration:none}.aa-meta a:hover{text-decoration:underline}
+.aa-why{font-size:12px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.aa-side{flex:none;display:flex;align-items:center;min-height:32px}.aa-side[hidden]{display:none}
+.aa-undo{height:32px;padding:0 14px;border:1px solid var(--brand);border-radius:8px;background:transparent;color:var(--brand);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.aa-undo:hover:not([disabled]){background:var(--brand);color:#fff}
+.aa-undo[disabled]{opacity:.6;cursor:default}
+.aa-st{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;line-height:1.6;white-space:nowrap;background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.aa-st-undo_failed{border-color:#f59e0b}
+.aa-confirm{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:var(--panel2);font-size:13px;color:var(--text)}
+.aa-confirm[hidden]{display:none}
+.aa-confirm span{flex:1 1 160px;min-width:0;line-height:1.5}
+.aa-confirm button{flex:none;height:32px;padding:0 12px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.aa-no{border:1px solid var(--line);background:var(--panel);color:var(--text)}
+.aa-yes{border:1px solid #b91c1c;background:#b91c1c;color:#fff;font-weight:600}
+.aa-yes:hover:not([disabled]){background:#991b1b}
+.aa-yes[disabled]{opacity:.7;cursor:default}
+.aa-empty{padding:18px 14px;line-height:1.6}
+#aaList .aa-empty{color:var(--muted)}   /* 空状态是要读的话：.meta 的 --faint 对白底只有 2.6:1 */
+.aa-undo:focus-visible,.aa-no:focus-visible,.aa-yes:focus-visible,.aa-x:focus-visible,.aa-more:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.aa-more[hidden]{display:none}
+/* 删除 / 清空（2026-12-02）：每条右边的 ×（同关闭按钮 .aa-x 的样子，加一圈细边好认），底部「清空」沿用 .hl-reset；
+   确认窗 .aa-cfm 压在列表弹窗（.cd-modal 50）上面、在「Agent 待确认」（.ac-modal 120）下面 */
+.aa-side{gap:6px}
+.aa-del{flex:none;width:32px;height:32px;padding:0;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:18px;line-height:1;cursor:pointer}
+.aa-del:hover:not([disabled]){border-color:#b91c1c;color:#b91c1c}
+[data-theme=dark] .aa-del:hover:not([disabled]){border-color:#f87171;color:#fca5a5}
+.aa-del[disabled]{opacity:.5;cursor:default}
+.hl-btns .aa-clear[disabled]{opacity:.55;cursor:default;border-color:var(--line);color:var(--muted)}
+.aa-cfm{z-index:70}
+.aa-cbox{width:min(380px,92vw);box-sizing:border-box;display:flex;flex-direction:column;gap:8px}
+.aa-cbox h3{margin:0;font-size:16px;line-height:1.5;color:var(--text);overflow-wrap:anywhere}
+.aa-cdesc{font-size:13px;line-height:1.6;color:var(--text);overflow-wrap:anywhere}
+.aa-cacts{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.aa-cacts button{flex:none;height:36px;padding:0 16px;border-radius:8px;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.aa-cno{border:1px solid var(--line);background:var(--panel);color:var(--text)}
+.aa-cyes{border:1px solid #b91c1c;background:#b91c1c;color:#fff;font-weight:600}
+.aa-cyes:hover{background:#991b1b}
+.aa-del:focus-visible,.aa-clear:focus-visible,.aa-cacts button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media (max-width:600px){
+  .aa-modal.open{align-items:flex-end}
+  .aa-box{width:100vw;max-height:88vh;border-radius:16px 16px 0 0;padding:16px 14px calc(14px + env(safe-area-inset-bottom))}
+  .aa-row{padding:10px}
+  .aa-cfm.open{align-items:flex-end}
+  .aa-cbox{width:100vw;border-radius:16px 16px 0 0;padding:16px 14px calc(14px + env(safe-area-inset-bottom))}
+  .aa-cacts button{flex:1;min-width:0;height:40px}
+}
