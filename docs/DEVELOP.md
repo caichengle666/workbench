@@ -679,6 +679,8 @@ Agent 侧（`Authorization: Bearer <agent_tokens.json 里的令牌>`，带 `X-Ag
 
 2026-12-03 邮件删除 = 移到服务器垃圾箱：新 `packs/mail/trash.py`；`sources/imap.py` 加 `trash()` / `untrash()`（`\Trash` 特殊用途 → 常见名字，MOVE 或 COPY + `\Deleted` + 只清这一封，没有 UIDPLUS 且有别的已标删除时不 EXPUNGE，找不到垃圾箱报错不删）、文件夹名 UTF-7 编解码 / LIST 解析；`sources/cloudmail.py` 加 `delete()`（查源码：只有永久删除，没有按封恢复）；`sources/__init__.py` 统一接口加 `trash / untrash / delete`、错误种类 `gone`；`store.py` 新表 `trashed` 和 `trash_local / restore_local / drop_local / trashed_get / sweep_trashed`，`apply_sync` 按 `(账号, skey)` 也算已有；`pack.py` 新接口 `POST /api/mail/trash`、`/api/mail/untrash`，`/api/mail/get` 多 `trash`，能力 `mail.trash`（`undo`、`ask_if`）；内核只增：`capabilities.register(ask_if=)`、`ask_reason(cap, args)`、`Ctx.confirmed`、`public().ask_if`，`packs.Registrar.capability(ask_if=)`，`agent_tools` 清单行多 `maybe_confirm`；页面读信「删除」+ 撤销提示条 + cloud-mail 永久删除确认窗，`ASSET_VER` `20261203tr1`（`tests/test_mail_pack.py` / `tests/test_mail_send.py` / `tests/test_mail_attach.py` 的版本断言跟着改）；manifest 1.5.0；`muse-workbench/SKILL.md`「邮箱」加删除一条。新测试 `tests/test_mail_trash.py`。旧路由、旧数据不动。见「邮箱」→「删除」。
 
+2026-12-03 聊天页确认卡片跟随主题：`chat.html` 的 `.wcard` 改用 `--card` / `--ink` / `--line`，暗色和壁纸下不再白底浅字；点卡片按钮后若卡片已处理完（`card.done`，比如已在弹窗里处理过）不再显示红字错误。
+
 ## 备份与恢复（2026-11-30）
 
 需求原话：「把导图、待办、工作记录、聊天、插件配置打成一个包下载，可以定时自动备份，换机器时上传就恢复」。代码 `wbcore/backup.py`（内核，不是插件包，不能停用），前端 `static/backup.js|css`（`?v=` 在 `views_pages.BACKUP_VER`，现在 `20261130bk3`；`tests/test_backup.py` 里的版本断言同步改），测试 `tests/test_backup.py`。

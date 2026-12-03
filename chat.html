@@ -91,7 +91,7 @@ html.glass .main{background:var(--card2)}
 .sec button:hover{border-color:var(--me);color:var(--me)}
 .av.grp{background:#6366f1;font-size:13px}
 .who{font-size:12px;color:var(--mute);margin:0 0 3px 2px}
-.wcard{margin:12px auto;max-width:min(460px,92%);background:var(--panel,#fff);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.wcard{margin:12px auto;max-width:min(460px,92%);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
 .wcard b{display:block;font-size:14px;margin-bottom:6px}.wcard p{margin:0;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word;color:var(--ink,inherit)}
 .wcard .wc-b{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}.wcard .wc-b button{border:1px solid var(--line2);background:transparent;color:inherit;border-radius:8px;padding:6px 14px;font-size:13px;cursor:pointer}
 .wcard .wc-b button.primary{background:#0f766e;border-color:#0f766e;color:#fff}.wcard .wc-b button[disabled]{opacity:.5;cursor:default}
@@ -357,7 +357,7 @@ $('msgs').addEventListener('click',async e=>{const b=e.target.closest&&e.target.
   w.querySelectorAll('button').forEach(x=>x.disabled=true);
   let r;try{r=await api('/api/chat/card',{conv:conv,id:id,op:op})}catch(_){r={ok:false,msg:'网络不通，稍后再点'}}
   const m=(msgs[conv]||[]).find(x=>x.id===id);if(m&&r.card)m.card=r.card;
-  if(r.ok)delete cardErr[id];else cardErr[id]=r.msg||'没成功';
+  if(r.ok||(r.card&&r.card.done))delete cardErr[id];else cardErr[id]=r.msg||'没成功';
   renderMsgs()});
 $('msgs').addEventListener('click',e=>{if(!selMode)return;const r=e.target.closest('[data-id]');if(!r)return;if(e.target.tagName==='A'||e.target.hasAttribute('data-zoom'))e.preventDefault();e.stopPropagation();
   const id=+r.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);const c=r.querySelector('.ck');if(c)c.checked=sel.has(id);updSel()},true);
