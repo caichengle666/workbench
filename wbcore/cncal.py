@@ -61,6 +61,25 @@ def lunar_day_str(d):
     return _LUNAR_DAY[r[1] - 1]
 
 
+
+def lunar_almanac(d):
+    """阳历 date → 当天黄历（首页日历弹窗和 Agent 能力 calendar.almanac 共用，2026-12-04 从 views_home 抽出）：
+    {lunar 农历月日, gz 干支, sx 生肖, yi 宜[...], ji 忌[...], cs 冲煞, cai 财神方位, zx 建除十二值星, ts 值神（吉凶）, pz 彭祖百忌}。
+    用同目录的 lunar_python（6tail，MIT）；算不出直接抛异常，由调用方决定怎么降级。每次返回新的 dict / list。"""
+    from lunar_python import Solar
+    l = Solar.fromYmd(d.year, d.month, d.day).getLunar()
+    return {
+        "lunar": l.getMonthInChinese() + "月" + l.getDayInChinese(),
+        "gz": "%s年 %s月 %s日" % (l.getYearInGanZhi(), l.getMonthInGanZhi(), l.getDayInGanZhi()),
+        "sx": l.getYearShengXiao(),
+        "yi": list(l.getDayYi()), "ji": list(l.getDayJi()),
+        "cs": "冲%s 煞%s" % (l.getDayChongDesc(), l.getDaySha()),
+        "cai": "财神" + l.getDayPositionCaiDesc(),
+        "zx": l.getZhiXing(),
+        "ts": "%s（%s）" % (l.getDayTianShen(), l.getDayTianShenLuck()),
+        "pz": l.getPengZuGan() + " " + l.getPengZuZhi(),
+    }
+
 # ---- 节假日（7 大法定节假日）----
 # 固定阳历：元旦 1/1、劳动节 5/1、国庆 10/1；清明 4/5（2026/2027 已核实，余年默认 4/5）
 # 农历（经 lunar_ymd 换算）：春节正月初一、端午五月初五、中秋八月十五

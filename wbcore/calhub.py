@@ -443,6 +443,37 @@ def tool_list(params, ctx):
                  "events": out["events"], "sources": out["sources"]}
 
 
+# ---------------------------------------------------------------- 能力 calendar.almanac（黄历宜 / 忌，2026-12-04）
+ALMANAC_MAX_DAYS = 31
+
+
+def almanac_brief(d):
+    """某天的黄历摘要 {date, lunar, yi, ji}（d 是 date）；取法同首页日历（cncal.lunar_almanac），算不出抛异常。"""
+    a = lunar_almanac(d)
+    return {"date": d.isoformat(), "lunar": a["lunar"], "yi": a["yi"], "ji": a["ji"]}
+
+
+def tool_almanac(params, ctx):
+    today = bj_now().date()
+    frm = params.get("date") or today.isoformat()
+    to = params.get("to") or frm
+    if not isinstance(frm, str) or not _date_ok(frm):
+        return 400, {"ok": False, "msg": "date 要是 YYYY-MM-DD 日期"}
+    if not isinstance(to, str) or not _date_ok(to):
+        return 400, {"ok": False, "msg": "to 要是 YYYY-MM-DD 日期"}
+    start, end = date.fromisoformat(frm), date.fromisoformat(to)
+    if end < start:
+        return 400, {"ok": False, "msg": "to 不能早于 date"}
+    n = (end - start).days + 1
+    if n > ALMANAC_MAX_DAYS:
+        return 400, {"ok": False, "msg": "一次最多查 %d 天" % ALMANAC_MAX_DAYS}
+    try:
+        days = [almanac_brief(start + timedelta(days=i)) for i in range(n)]
+    except Exception as e:
+        print("[calendar] 黄历没算出来：%r" % e, flush=True)
+        return 500, {"ok": False, "msg": "黄历暂时算不出来"}
+    return 200, {"ok": True, "today": today.isoformat(), "days": days}
+
 def _date_ok(s):
     try:
         return date.fromisoformat(s).isoformat() == s
@@ -457,12 +488,18 @@ from wbcore.config import state_path  # noqa: E402
 from wbcore.util import bj_now  # noqa: E402
 from wbcore.work_records import work_records_load  # noqa: E402
 from wbcore.todos import todos_load  # noqa: E402
-from wbcore.cncal import countdown_load  # noqa: E402
+from wbcore.cncal import countdown_load, lunar_almanac  # noqa: E402
 
 caps.register("calendar.list", tool_list, caps.CORE, label="日程",
               desc="看工作台日程（工作记录的提醒日期、日历待办、倒数日和插件登记的日程），按日期范围；回答「这周有什么要跟进」用它",
               schema={"from": {"type": "string", "max": 10, "desc": "YYYY-MM-DD，可省=今天"},
                       "to": {"type": "string", "max": 10, "desc": "YYYY-MM-DD，可省=from 起 7 天；最多 400 天"}})
+
+caps.register("calendar.almanac", tool_almanac, caps.CORE, label="黄历",
+              desc="查老黄历（首页日历同一份）：某天或一段日子的农历和「宜 / 忌」，返回 days:[{date, lunar, yi:[...], ji:[...]}]；"
+                   "用户问哪天适合办某事、某天宜忌，或要帮用户挑日子时用。todos.create / todos.update 改日期的返回里已经带当天 almanac，不用另查",
+              schema={"date": {"type": "string", "max": 10, "desc": "YYYY-MM-DD，可省=今天（北京时间）"},
+                      "to": {"type": "string", "max": 10, "desc": "YYYY-MM-DD，可省=只查 date 那一天；含首尾最多 31 天"}})
 
 from wbcore.plugins import events as _events  # noqa: E402
 from wbcore.plugins import rules as _rules  # noqa: E402

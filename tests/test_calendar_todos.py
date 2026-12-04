@@ -361,12 +361,12 @@ class CalendarTodosTest(unittest.TestCase):
         for marker in ("calTodoList", "calDayTodoFeedback", "calTodoReminder", "calTodoAnalyze", "calTodoAnalysis",
                        "calDayTodoDialog", "calDayTodoAdd", "aria-labelledby=\"calTodoHeading\"",
                        "calTodoDialog", "aria-labelledby=\"calTodoDialogTitle\"",
-                       "/static/calendar-todos.js?v=20261202ct13", "/static/calendar-todos.css?v=20261202ct12", "按北京时间解释"):
+                       "/static/calendar-todos.js?v=20261202ct13", "/static/calendar-todos.css?v=20261203tc1", "按北京时间解释"):
             self.assertIn(marker, page)
         for removed_marker in ("calUnplannedList", "calUnplanned", "calTodoFeedback", "calTodoAdd", "<h3>日历待办</h3>", "未安排"):
             self.assertNotIn(removed_marker, page)
         for path, content_type in (("/static/calendar-todos.js?v=20261202ct13", "text/javascript; charset=utf-8"),
-                                   ("/static/calendar-todos.css?v=20261202ct12", "text/css; charset=utf-8")):
+                                   ("/static/calendar-todos.css?v=20261203tc1", "text/css; charset=utf-8")):
             status, headers, body = self.request("GET", path)
             self.assertEqual(status, 200)
             self.assertEqual(headers["content-type"], content_type)

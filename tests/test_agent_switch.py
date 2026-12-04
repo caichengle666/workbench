@@ -639,7 +639,7 @@ class SecurityTest(_Base):
 
     def test_static_es5_and_version(self):
         st, body = self.req("GET", "/?mode=home&_wb_player_frame=1")
-        self.assertEqual(views_assets.AC_VER, "20261203ac7")
+        self.assertEqual(views_assets.AC_VER, "20261204ac8")
         self.assertIn("/static/agent-confirm.js?v=" + views_assets.AC_VER, body)
         self.assertIn("/static/agent-confirm.css?v=" + views_assets.AC_VER, body)
         st, body = self.req("GET", "/?mode=settings&_wb_player_frame=1")

@@ -111,7 +111,7 @@ BACKUP_HTML = ('<link rel="stylesheet" href="/static/backup.css?v=' + BACKUP_VER
 
 RULES_VIEW = "_rules"   # 插件页分段「联动」（以 _ 开头，不会和插件 id 撞名）
 # 联动页（2026-11-28 第二期，wbcore/plugins/rules.py + static/rules.js）：规则列表、模板、编辑弹窗、试运行、执行记录
-RULES_HTML = ('<link rel="stylesheet" href="/static/rules.css?v=20261129r2">'
+RULES_HTML = ('<link rel="stylesheet" href="/static/rules.css?v=20261203tc1">'
               '<script defer src="/static/rules.js?v=20261203r4"></script>'
               '<div id="rulesApp" class="rl-app"><div class="meta">加载中…</div></div>')
 

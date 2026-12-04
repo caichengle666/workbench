@@ -15,7 +15,7 @@ import re
 
 from wbcore.util import esc_attr
 
-ASSET_VER = "20261203tr1"   # 改了 static/mail.js / mail.css 记得改这里（test_mail_pack 断言）
+ASSET_VER = "20261203tc1"   # 改了 static/mail.js / mail.css 记得改这里（test_mail_pack 断言）
 
 
 def mail_html(focus="", view=""):

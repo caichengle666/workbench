@@ -68,10 +68,13 @@ def bg_parts():
              '[data-theme=dark] body.has-bg{background:transparent!important}'
              'body.has-bg{--panel:rgba(255,255,255,.72);--panel2:rgba(248,250,252,.5)}'
              '[data-theme=dark] body.has-bg{--panel:rgba(15,23,42,.48);--panel2:rgba(15,23,42,.28);--line:rgba(148,163,184,.18)}'
+             'body.has-bg{--muted:#475569;--faint:#64748b;--warn:#b45309;--down:#15803d}'
+             '[data-theme=dark] body.has-bg{--muted:#cbd5e1;--faint:#94a3b8;--warn:#fbbf24;--down:#4ade80;--up:#fca5a5}'
+             'body.has-bg ::placeholder{color:var(--faint);opacity:1}'
              'body.has-bg .wb-glass'
              '{backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}'
              'body.has-bg :is(.nav.wb-glass,.card.wb-glass,.kc.wb-glass,.widget.wb-glass,.bottombar.wb-glass){background:var(--panel)}'
-             'body.has-bg .d-head .sub,body.has-bg #news>.meta,body.has-bg .cx-wrap>.meta,body.has-bg .more-h,body.has-bg .embed-note'
+             'body.has-bg .d-head .sub,body.has-bg #news>.meta,body.has-bg .cx-wrap>.meta,body.has-bg .more-h,body.has-bg .embed-note,body.has-bg .content>.pl-help'
              '{background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:8px;padding:5px 10px}'
              '.embed-frame{background:transparent!important}body.has-bg .d-head .sub{display:inline-block}body.has-bg .embed-note{display:inline-block}'
              '.bg-row{display:flex;gap:6px;margin-top:10px}.bg-row button,.bg-row select{flex:1;font:inherit;font-size:12px;padding:5px 6px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);cursor:pointer}'
@@ -119,13 +122,13 @@ def bg_parts():
 def player_widget_html():
     # APlayer 复用博客脚本；音源均为通过登录保护的同源代理。
     return ('<link rel="stylesheet" href="/static/APlayer.min.css?v=1.10.1">'
-            '<link rel="stylesheet" href="/static/wbp-player.css?v=20261130a">'
+            '<link rel="stylesheet" href="/static/wbp-player.css?v=20261203tc1">'
             '<div id="wbpAplayer"></div>'
             '<script src="/static/APlayer.min.js?v=1.10.1"></script>'
             '<script src="/static/wbp-player.js?v=20261203p"></script>')
 
 
-PLAYER_CSS = ("/static/APlayer.min.css?v=1.10.1", "/static/wbp-player.css?v=20261130a")
+PLAYER_CSS = ("/static/APlayer.min.css?v=1.10.1", "/static/wbp-player.css?v=20261203tc1")
 PLAYER_JS = ("/static/APlayer.min.js?v=1.10.1", "/static/wbp-player.js?v=20261203p")
 
 

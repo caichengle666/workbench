@@ -100,6 +100,8 @@
 .wbp-theme-actions button:hover{color:var(--wbp-accent,#ee8243);border-color:var(--wbp-accent,#ee8243)}
 html.wbp-custom-text #wbpAplayer .aplayer-music .aplayer-title,html.wbp-custom-text #wbpAplayer .aplayer-music .aplayer-author,html.wbp-custom-text #wbpAplayer .aplayer-time,html.wbp-custom-text #wbpAplayer .aplayer-list ol li,html.wbp-custom-text #wbpAplayer .aplayer-list ol li .aplayer-list-author,html.wbp-custom-text #wbpAplayer .aplayer-list ol li .aplayer-list-index,html.wbp-custom-text #wbpAplayer .wbp-library-header strong{color:var(--wbp-player-text)!important}
 html.wbp-custom-text #wbpAplayer .aplayer-icon path{fill:var(--wbp-player-text)!important}
+/* 时间文字：APlayer 默认荧光绿 #0ce577 在浅色底上对比度只有 1.6；浅色主题没自定义主题色时换同色系深绿，深色主题不变 */
+html:not([data-theme=dark]):not(.wbp-custom-accent) #wbpAplayer .aplayer-info .aplayer-controller .aplayer-time{color:#047857}
 html.wbp-custom-accent #wbpAplayer .aplayer-info .aplayer-controller .aplayer-time{color:var(--wbp-accent)}
 html.wbp-custom-accent #wbpAplayer .aplayer-info .aplayer-controller .aplayer-time .aplayer-icon path,html.wbp-custom-accent #wbpAplayer .aplayer-miniswitcher .aplayer-icon path{fill:var(--wbp-accent)}
 html.wbp-custom-accent #wbpAplayer .aplayer-info .aplayer-controller .aplayer-time .aplayer-icon:hover path{fill:var(--text)}

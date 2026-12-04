@@ -132,7 +132,7 @@ WB_SEARCH_VER = "20261202s2"
 WB_SEARCH_TAG = '<script src="/static/wb-search.js?v=' + WB_SEARCH_VER + '" defer></script>'
 # Agent 待确认弹窗 + 设置页总开关（2026-12-02 二期，wbcore/agent_confirm.py）：每个工作台页面都加载（defer），
 # 有等你确认的就弹 3D 窗「Agent 想要 X」[拒绝] [允许这一次]。改 static/agent-confirm.js|css 记得改这里（test_agent_switch 断言）
-AC_VER = "20261203ac7"
+AC_VER = "20261204ac8"
 AC_TAGS = ('<link rel="stylesheet" href="/static/agent-confirm.css?v=' + AC_VER + '">'
            '<script src="/static/agent-confirm.js?v=' + AC_VER + '" defer></script>')
 SEARCH_BTN = ('<button type="button" class="pill tb-search" id="wbSearchBtn" title="全局搜索（Ctrl+K / ⌘K）" aria-label="搜索" aria-keyshortcuts="Control+K Meta+K">'
@@ -190,7 +190,7 @@ PWA_FILES = {
     "/static/apple-touch-icon.png": ("image/png", "static/apple-touch-icon.png"),
 }
 PAGE_CSS_TAGS = ('<link rel="stylesheet" href="/static/work-records.css?v=20261130wr3">'
-                 '<link rel="stylesheet" href="/static/calendar-todos.css?v=20261202ct12">'
+                 '<link rel="stylesheet" href="/static/calendar-todos.css?v=20261203tc1">'
                  '<link rel="stylesheet" href="/static/calendar-hub.css?v=20261128ch1">')
 
 
@@ -274,8 +274,13 @@ THEME_HEAD = '<script>try{var t=localStorage.getItem("wbp_theme");if(t){document
 # 内嵌页（聊天/指挥中心/原理）跟随工作台的浅/深设置，不跟系统；工作台里切换时 storage 事件同步过来
 SUB_THEME = ('<script>(function(){function ap(){var t="light";try{t=localStorage.getItem("wbp_theme")||"light";}catch(e){}'
              'document.documentElement.setAttribute("data-theme",t);}ap();'
-             'window.addEventListener("storage",function(e){if(!e.key||e.key==="wbp_theme")ap();});'
              'try{if(window.self!==window.top&&window.parent.location.host===location.host)document.documentElement.classList.add("glass");}catch(e){}'
+             # html.wall：工作台外壳真的铺了壁纸（父页 body.has-bg）。只有这时次要文字才加深 / 提亮，关了壁纸外观不变
+             'function wl(){var h=document.documentElement,on=false;try{on=h.classList.contains("glass")&&window.self!==window.top&&'
+             '!!window.parent.document.body&&window.parent.document.body.classList.contains("has-bg");}catch(e){}'
+             'if(on)h.classList.add("wall");else if(window.self!==window.top)h.classList.remove("wall");}wl();'
+             'document.addEventListener("DOMContentLoaded",wl);window.addEventListener("load",wl);'
+             'window.addEventListener("storage",function(e){if(!e.key||e.key==="wbp_theme")ap();if(!e.key||e.key==="wb_bg_off")setTimeout(wl,0);});'
              '})();</script>'
              '<style>html.glass,html.glass body{background:transparent!important}'
              'html.glass{--card:rgba(255,255,255,.72)!important;--card2:rgba(248,250,252,.62)!important;'
@@ -283,6 +288,11 @@ SUB_THEME = ('<script>(function(){function ap(){var t="light";try{t=localStorage
              'html.glass[data-theme=dark]{--card:rgba(15,23,42,.48)!important;--card2:rgba(15,23,42,.28)!important;'
              '--surface:rgba(15,23,42,.48)!important;--surface2:rgba(15,23,42,.28)!important;--ag:rgba(30,41,59,.55)!important;--hover:rgba(45,212,191,.08)!important}'
              'html.glass[data-theme=dark] .pool{background:rgba(7,12,24,.4)!important}'
+             # 有壁纸时（html.wall）：卡片半透明，次要文字原色对比度不够；聊天 --mute、指挥中心 --muted/--muted2 换深一档 / 亮一档
+             'html.wall{--mute:#475569!important;--muted:#475569!important;--muted2:#64748b!important}'
+             'html.wall[data-theme=dark]{--mute:#cbd5e1!important;--muted:#cbd5e1!important;--muted2:#94a3b8!important}'
+             'html.wall .top p{display:inline-block;padding:2px 10px;border-radius:8px;background:var(--card);'
+             'backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}'
              'html.glass :is(.side,.main,.head,.bar,.kpi,.panel,.agent,.detail,.lane,.chat-item,.analogy,.diagram,.flows,.pill,.pool,.flow-step,.step,.rule,.box)'
              '{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}</style>')
 
@@ -310,7 +320,7 @@ def standalone_bg_html():
             'var u=L[i],w=window.innerWidth||1920,h=window.innerHeight||1080;'
             'if(w<=860&&h>w)u=u.replace("_1920x1080","_768x1280");else if(u.charAt(0)!=="/"&&w*(window.devicePixelRatio||1)<=1500)u=u.replace("_1920x1080","_1366x768");'
             'var wv=parseInt(g("wb_bg_wash","45"),10);if(isNaN(wv))wv=45;'
-            'document.documentElement.classList.add("glass");'
+            'document.documentElement.classList.add("glass");document.documentElement.classList.add("wall");'
             'function put(){var b=document.createElement("div");b.className="wb-sbg";b.style.backgroundImage="url(\\""+u+"\\")";'
             'var m=document.createElement("div");m.className="wb-swash";m.style.setProperty("--wash",wv/100);'
             'document.body.insertBefore(m,document.body.firstChild);document.body.insertBefore(b,document.body.firstChild);}'

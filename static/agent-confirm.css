@@ -32,6 +32,8 @@
   .ac-modal.open{align-items:flex-end}
   .ac-box{width:100vw;max-height:88vh;border-radius:16px 16px 0 0;padding:16px 14px calc(14px + env(safe-area-inset-bottom))}
   .ac-pill{bottom:calc(72px + env(safe-area-inset-bottom))}
+  /* 手机「更多」抽屉打开时先收起小标，免得压在抽屉上（2026-12-04）；抽屉关了自动回来 */
+  body.nav-sheet .ac-pill{display:none}
 }
 /* 设置页总开关：样式同「编辑首页」的开关（home-layout.css .hl-sw）；选择器带上 .ac-set 和 [role=switch]，压过 .ak-card button:not(.btn) */
 .ac-set .ac-row{display:flex;align-items:center;gap:12px}

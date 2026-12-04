@@ -742,7 +742,7 @@ class HomeCardTest(_Base):
         self.assertNotIn("agent_actions", d["cards"])
 
     def test_static_files(self):
-        self.assertEqual(views_home.AA_VER, "20261203aa6")
+        self.assertEqual(views_home.AA_VER, "20261203aa7")
         for name in ("agent-actions.js", "agent-actions.css"):
             st, raw = self.req("GET", "/static/%s?v=%s" % (name, views_home.AA_VER), xwb=False)
             self.assertEqual(st, 200)

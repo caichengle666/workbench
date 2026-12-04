@@ -10,7 +10,8 @@
 .nb-btn.pri{background:var(--nb-acc);border-color:var(--nb-acc);color:#fff;font-weight:600}
 [data-theme=dark] .nb-btn.pri{color:#04201d}
 .nb-btn.ag{border-color:var(--nb-acc);color:var(--nb-acc)}
-.nb-btn.hot{border-color:#d97706;color:#b45309}
+.nb-btn.hot{border-color:#d97706;color:#b45309}[data-theme=dark] .nb-btn.hot{color:#fbbf24}
+[data-theme=dark] .nb{--nb-danger:#f87171}[data-theme=dark] body.has-bg .nb{--nb-danger:#fca5a5}[data-theme=dark] .nb-btn.danger-solid{background:#dc2626;border-color:#dc2626}
 .nb-btn.danger{color:var(--nb-danger)}.nb-btn.danger-solid{background:var(--nb-danger);border-color:var(--nb-danger);color:#fff;font-weight:600}
 .nb-btn[disabled]{opacity:.5;cursor:default}
 .nb-btn.sm{min-height:34px;padding:0 12px;font-size:13px}
@@ -36,6 +37,9 @@
 .nb-bar{display:flex;align-items:center;gap:10px;margin:12px 0 8px;font-size:13px;color:var(--nb-mute)}.nb-count{flex:1;min-width:0}
 .nb-list{display:grid;gap:10px}
 .nb-month{font-size:13px;font-weight:700;color:var(--nb-mute);margin:8px 2px 0;letter-spacing:.04em}
+/* 有壁纸：「共 N 篇」和月份标题直接压在壁纸上，加一块卡片底（同 .wb-sub-pill 的做法） */
+body.has-bg .nb-month,body.has-bg .nb-count:not(:empty){padding:2px 10px;border-radius:999px;background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+body.has-bg .nb-month{display:table;justify-self:start}body.has-bg .nb-count:not(:empty){flex:0 1 auto;margin-right:auto}
 .nb-empty{padding:28px 12px;text-align:center;color:var(--nb-mute);border:1px dashed var(--nb-line);border-radius:14px}
 .nb-empty.err{color:var(--nb-danger)}
 .nb-item{border:1px solid var(--nb-line);border-radius:14px;background:var(--nb-bg);padding:12px 14px;min-width:0}
@@ -47,7 +51,7 @@
 .nb-cat.c-work{background:rgba(100,116,139,.16);color:#334155}
 [data-theme=dark] .nb-cat.c-idea{color:#fbbf24}[data-theme=dark] .nb-cat.c-insight{color:#93c5fd}[data-theme=dark] .nb-cat.c-diary{color:#f9a8d4}[data-theme=dark] .nb-cat.c-article{color:#5eead4}[data-theme=dark] .nb-cat.c-work{color:#cbd5e1}
 .nb-b{display:inline-block;padding:0 7px;border-radius:999px;background:var(--nb-bg2);font-size:12px;line-height:20px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nb-b.pub{background:rgba(15,118,110,.12);color:var(--nb-acc)}.nb-b.ag{background:rgba(217,119,6,.12);color:#b45309}.nb-b.warn{background:rgba(220,38,38,.1);color:var(--nb-danger)}
+.nb-b.pub{background:rgba(15,118,110,.12);color:var(--nb-acc)}.nb-b.ag{background:rgba(217,119,6,.12);color:#b45309}[data-theme=dark] .nb-b.ag{color:#fbbf24}.nb-b.warn{background:rgba(220,38,38,.1);color:var(--nb-danger)}
 .nb-it-main{display:block;width:100%;border:0;background:none;padding:6px 0 0;margin:0;text-align:left;font:inherit;color:inherit;cursor:pointer;min-width:0}
 .nb-it-t{display:block;font-size:16px;font-weight:600;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nb-it-x{display:block;font-size:13.5px;line-height:1.6;color:var(--nb-mute);margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}

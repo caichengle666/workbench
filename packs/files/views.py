@@ -1,7 +1,7 @@
 """文件快传页面（服务端只出骨架，列表由 static/files.js 拉 /api/files/list 渲染；剪贴板分段由 static/files-clip.js 拉 /api/files/clip）。"""
 from wbcore.util import esc_attr
 
-ASSET_VER = "20261202ag3"   # 改了 static/files.js / files-clip.js / files.css 记得改这里
+ASSET_VER = "20261204mc1"   # 改了 static/files.js / files-clip.js / files.css 记得改这里
 
 
 CLIP_HTML = (

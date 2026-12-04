@@ -292,7 +292,7 @@ class PlayerCoverDiscStaticTest(unittest.TestCase):
         self.assertIn("--wbp-lib-shift", css)
         for needle in ("--wbp-lib-shift", "--wbp-lib-cut", "LIB_EDGE=4", "'transitionend'", "'listadd'"):
             self.assertIn(needle, js, needle)
-        self.assertRegex(shell, r"wbp-player\.css\?v=20261130a")
+        self.assertRegex(shell, r"wbp-player\.css\?v=20261203tc1")
         self.assertRegex(shell, r"wbp-player\.js\?v=20261203p")
 
 

@@ -107,12 +107,12 @@ class MindMapTest(unittest.TestCase):
         status, _, raw = self.request("GET", "/?mode=mindmap&_wb_player_frame=1")
         self.assertEqual(status, 200, raw.decode("utf-8", "replace"))
         html = raw.decode("utf-8")
-        self.assertIn("/static/mindmap.css?v=20261203mm19", html)
+        self.assertIn("/static/mindmap.css?v=20261203tc1", html)
         self.assertIn("/static/mindmap.js?v=20261203mm19", html)
         self.assertIn("默认关闭；必须逐条勾选消息", html)
         self.assertIn("没有可恢复、可取消的导图任务中心", html)
         self.assertIn("mmPreviewBtn", html)
-        for path, ctype in (("/static/mindmap.css?v=20261203mm19", "text/css; charset=utf-8"),
+        for path, ctype in (("/static/mindmap.css?v=20261203tc1", "text/css; charset=utf-8"),
                             ("/static/mindmap.js?v=20261203mm19", "text/javascript; charset=utf-8")):
             status, headers, body = self.request("GET", path, authenticated=False)
             self.assertEqual(status, 200)

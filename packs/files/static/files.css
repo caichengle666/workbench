@@ -7,6 +7,7 @@
 .fq-btn:hover{border-color:var(--fq-brand);text-decoration:none}
 .fq-btn.pri{background:var(--fq-brand);border-color:var(--fq-brand);color:#fff;font-weight:600}
 [data-theme=dark] .fq-btn.pri{color:#04201d}
+[data-theme=dark] .fq{--fq-danger:#f87171}[data-theme=dark] body.has-bg .fq{--fq-danger:#fca5a5}[data-theme=dark] .fq-btn.danger-solid{background:#dc2626;border-color:#dc2626}
 .fq-btn.danger{color:var(--fq-danger)}.fq-btn.danger-solid{background:var(--fq-danger);border-color:var(--fq-danger);color:#fff;font-weight:600}
 .fq-btn[disabled]{opacity:.5;cursor:default}
 .fq-btn.sm{min-height:32px;padding:0 12px;font-size:13px}

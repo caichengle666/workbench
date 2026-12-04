@@ -185,20 +185,8 @@ def _cal_day_info(dd):
         sub, sc = lunar_day_str(dd), ""
     info = {"d": dd.day, "sub": sub, "sc": sc}
     try:
-        from lunar_python import Solar
-        l = Solar.fromYmd(dd.year, dd.month, dd.day).getLunar()
-        info.update({
-            "lunar": l.getMonthInChinese() + "月" + l.getDayInChinese(),
-            "gz": "%s年 %s月 %s日" % (l.getYearInGanZhi(), l.getMonthInGanZhi(), l.getDayInGanZhi()),
-            "sx": l.getYearShengXiao(),
-            "yi": l.getDayYi(), "ji": l.getDayJi(),
-            "cs": "冲%s 煞%s" % (l.getDayChongDesc(), l.getDaySha()),
-            "cai": "财神" + l.getDayPositionCaiDesc(),
-            "zx": l.getZhiXing(),
-            "ts": "%s（%s）" % (l.getDayTianShen(), l.getDayTianShenLuck()),
-            "pz": l.getPengZuGan() + " " + l.getPengZuZhi(),
-            "week": "星期" + "一二三四五六日"[dd.weekday()],
-        })
+        info.update(lunar_almanac(dd))   # 黄历取法和 Agent 能力 calendar.almanac 共用（cncal.lunar_almanac）
+        info["week"] = "星期" + "一二三四五六日"[dd.weekday()]
     except Exception:
         pass
     return info
@@ -408,7 +396,7 @@ def card_agent_actions():
             '<div class="widget-b" data-lz="agent_actions" data-lz-mode="inner">' + _skeleton(3) + '</div></div>')
 
 
-AA_VER = "20261203aa6"   # 改了 static/agent-actions.js / agent-actions.css 记得改这里（test_agent_actions 断言）
+AA_VER = "20261203aa7"   # 改了 static/agent-actions.js / agent-actions.css 记得改这里（test_agent_actions 断言）
 AA_ASSETS = ('<link rel="stylesheet" href="/static/agent-actions.css?v=' + AA_VER + '">'
              '<script src="/static/agent-actions.js?v=' + AA_VER + '" defer></script>')
 AA_MODAL = ('<div class="cd-modal aa-modal" id="aaModal" role="dialog" aria-modal="true" aria-labelledby="aaTitle">'
@@ -608,7 +596,7 @@ def home_html():
 from wbcore.plugins import packs as ext
 from wbcore.plugins import host as _ph
 from webui import PLH_JS
-from wbcore.cncal import countdown_load, countdown_rows, holiday_name, lunar_day_str, next_festivals, solar_term_on
+from wbcore.cncal import countdown_load, countdown_rows, holiday_name, lunar_almanac, lunar_day_str, next_festivals, solar_term_on
 from wbcore.config import QUICK_LINKS
 from wbcore.remote import peek
 from wbcore.util import bj_today, esc, esc_attr

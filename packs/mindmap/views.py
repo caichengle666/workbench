@@ -2,7 +2,7 @@
 
 
 def mindmap_html():
-    return '''<link rel="stylesheet" href="/static/mindmap.css?v=20261203mm19">
+    return '''<link rel="stylesheet" href="/static/mindmap.css?v=20261203tc1">
 <div class="mm-page" id="mindmapApp">
   <div class="mm-mapbar" role="group" aria-label="导图切换">
     <button type="button" class="mm-map-pick" id="mmMapPick" aria-haspopup="dialog" aria-controls="mmMapsMask" title="切换导图、新建、改名、复制或删除">

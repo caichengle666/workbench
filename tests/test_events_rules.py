@@ -752,7 +752,7 @@ class HttpTest(unittest.TestCase):
         self.assertIn('id="rulesApp"', html)
         self.assertIn("rules.js?v=20261203r4", html)
         self.assertIn('class="on" aria-current="page">联动</a>', html)
-        for path in ("/static/rules.js?v=20261203r4", "/static/rules.css?v=20261129r2"):
+        for path in ("/static/rules.js?v=20261203r4", "/static/rules.css?v=20261203tc1"):
             conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=15)
             conn.request("GET", path, headers={"Cookie": "wb_sess=" + self.token})
             r = conn.getresponse()

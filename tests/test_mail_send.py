@@ -821,10 +821,10 @@ class LimitsAndFailuresTest(SendBase):
         self.assertTrue(wbutil.same_origin({"Host": "x.cn", "Origin": "https://x.cn"}))
         self.assertFalse(wbutil.same_origin({"Host": "x.cn", "Origin": "https://evil.cn"}))
         self.assertFalse(wbutil.same_origin({"Host": "x.cn", "Sec-Fetch-Site": "same-site"}))
-        self.assertEqual(views.ASSET_VER, "20261203tr1")
+        self.assertEqual(views.ASSET_VER, "20261203tc1")
         st, hd, raw = self.req("GET", "/?mode=mail&_wb_player_frame=1", xwb=False)
         html = raw.decode("utf-8")
-        for k in ("wbmDraftChip", "wbmRdReply", "wbmRdDraft", "wbmDfMask", "wbmSdMask", "/static/mail.js?v=20261203tr1"):
+        for k in ("wbmDraftChip", "wbmRdReply", "wbmRdDraft", "wbmDfMask", "wbmSdMask", "/static/mail.js?v=20261203tc1"):
             self.assertIn(k, html)
 
 

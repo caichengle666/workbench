@@ -107,6 +107,11 @@ EOF
 3. 改：`todos.update {"id":"…", 只传要改的字段}`，可改 `title/due_date/due_time/reminder_at/priority/done`；**只能改你自己用 `todos.create` 建的**（403 = 用户或别的 Agent 建的，请用户自己在首页改）。没有删除，要删请用户在首页删。
 4. 查：`todos.list`（返回 `created_by`=`user` / `agent:<id>` / `rule:<规则 id>`（联动规则建的，首页标「联动建」）/ `pack:<包 id>`、`mine`、`created_today`）。建之前可以先查有没有同样的，别重复建。
 5. 建好后用 `act` 回一句：建了什么、哪天几点、提醒时间。
+6. **看黄历「忌」**：`todos.create`（有日期时）和 `todos.update`（改了日期时）成功后返回里带 `almanac {date, yi:[…], ji:[…]}`——那天老黄历的宜 / 忌，和首页日历同一份。你自己判断待办内容和 `ji` 撞不撞（比如拜访、出差撞「出行」，签合同撞「签约」「立券交易」，搬家撞「移徙」「入宅」，开业撞「开市」）：
+   - 撞了：在回复里加**一句**「那天（MM-DD）忌 X，要不要换一天？」，待办照样已经建好 / 改好；
+   - 没撞：一个字都别提黄历（也别列「宜」）；
+   - 不要因为「忌」拒绝建、不要先问再建、不要擅自改日期；用户说换，再用 `todos.update` 改 `due_date`（新日期返回里同样有 almanac，再看一次）。返回里没有 `almanac`（没日期或这次没取到）就当没这回事。
+7. 用户问哪天适合办某事、某天宜忌、要你帮着挑日子时，查 `calendar.almanac {"date":"YYYY-MM-DD","to":"YYYY-MM-DD"}`（只读；date 省略=今天，to 省略=只查那一天，最多 31 天），返回 `days:[{date, lunar, yi, ji}]`。黄历是民俗参考，照实转述，别替用户下结论。
 
 ## 联动规则（「以后 X 发生了就自动 Y」）
 工作台有事件总线：插件和内核会发事件（如 `work_record.saved` 工作记录保存、`calendar.due` 日程到期/提前一天、`todos.completed` 待办完成），用户在插件页「联动」配规则：当[事件]且[条件] → 做[动作]（建待办、发手机通知、交给 Agent…）。

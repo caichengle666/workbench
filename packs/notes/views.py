@@ -4,7 +4,7 @@ import re
 from packs.notes import core
 from wbcore.util import esc, esc_attr
 
-ASSET_VER = "20261202lv2"   # 改了 static/notes.js / notes.css / qrcode.js / notes-code.js 记得改这里
+ASSET_VER = "20261204mc1"   # 改了 static/notes.js / notes.css / qrcode.js / notes-code.js 记得改这里
 
 def cat_chips():
     """分类筛选 chip：全部 + 当前配置（data/notes/cats.json，用户在「管理」里增删改）。"""

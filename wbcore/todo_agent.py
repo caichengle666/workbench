@@ -8,8 +8,11 @@ Agent 经 POST /api/agent/plugins/call {"capability": "todos.create"}（或 plug
 - 包 / 插件不能跨插件直接调用 todos.create / todos.update 等 write 能力（403 cross_write）；需要操作时交给 Agent 或联动规则。
 - 联动规则（wbcore/plugins/rules.py）的动作建的待办 created_by="rule:<规则 id>"，首页标「联动建」；规则自己有「发手机通知」动作，这里不再另推。
 - Agent / 联动规则每天最多 30 条；todos.update 只能改同一来源建的。
+- 黄历（2026-12-04，需求：撞了「忌」就提醒一句、照样建、不拦截）：todos.create 有 due_date、todos.update 改了 due_date 时，
+  成功返回多一个 almanac {date, yi, ji}（取法同首页日历）；算不出就不带，不影响建 / 改。撞不撞「忌」完全由 Agent 判断，这里不做关键词表。
 """
 import threading
+from datetime import date
 
 from wbcore.plugins import capabilities as _caps
 from wbcore import todos as _todos
@@ -67,6 +70,25 @@ def _journal(ctx, it, summary, undo, snap=None, reason=""):
                 url="/?mode=home", reason=reason)
 
 
+def _almanac(day):
+    """待办那天的黄历 {date, yi, ji}；没日期、日期不对、算不出都返回 None（静默跳过，不影响待办本身）。"""
+    if not day:
+        return None
+    try:
+        a = _calhub.almanac_brief(date.fromisoformat(day))
+        return {"date": a["date"], "yi": a["yi"], "ji": a["ji"]}
+    except Exception as e:
+        print("[todos] 黄历没取到，跳过：%r" % e, flush=True)
+        return None
+
+
+def _with_almanac(out, day):
+    a = _almanac(day)
+    if a is not None:
+        out["almanac"] = a
+    return out
+
+
 def tool_create(params, ctx):
     by = _creator(ctx)
     try:
@@ -77,9 +99,9 @@ def tool_create(params, ctx):
     if not by.startswith("rule:"):
         _push(by, it)
     label = {"agent": "Agent 建", "rule": "联动建"}[by.split(":", 1)[0]]
-    return 200, {"ok": True, "todo": _row(it, by),
-                 "msg": "已建待办（标记为%s）%s" % (label, "，用户会收到手机通知" if not by.startswith("rule:") else "")
-                 + ("；到点会提醒" if it["reminder_at"] else "")}
+    return 200, _with_almanac({"ok": True, "todo": _row(it, by),
+                               "msg": "已建待办（标记为%s）%s" % (label, "，用户会收到手机通知" if not by.startswith("rule:") else "")
+                               + ("；到点会提醒" if it["reminder_at"] else "")}, it["due_date"])
 
 
 def tool_update(params, ctx):
@@ -96,7 +118,8 @@ def tool_update(params, ctx):
     _journal(ctx, it, "%s待办「%s」" % (what, it["title"][:40]), None if same else {"id": it["id"], "fp": _todos.undo_fp(it)},
              snap=None if same else {k: old.get(k) for k in _todos.UNDO_FIELDS + ("reminder_sent_at",)},
              reason="这次没有改动任何内容" if same else "")
-    return 200, {"ok": True, "todo": _row(it, by), "msg": "已更新"}
+    moved = it["due_date"] and it["due_date"] != (old.get("due_date") or "")
+    return 200, _with_almanac({"ok": True, "todo": _row(it, by), "msg": "已更新"}, it["due_date"] if moved else "")
 
 
 def tool_list(params, ctx):
@@ -143,13 +166,13 @@ _caps.register("todos.list", tool_list, _caps.CORE, label="日历待办",
                        "include_done": {"type": "boolean", "desc": "true 含已完成，可省"},
                        "mine": {"type": "boolean", "desc": "true 只看你建的，可省"}})
 _caps.register("todos.create", tool_create, _caps.CORE, mode="write", label="日历待办", meta={"rule_action": True}, undo=undo_create,
-               desc="建一条日历待办（只在用户让你记待办/提醒时用，先复述日期时间）；标记为 Agent 建，用户收到手机通知；每个 Agent 每天最多 30 条",
+               desc="建一条日历待办（只在用户让你记待办/提醒时用，先复述日期时间）；标记为 Agent 建，用户收到手机通知；每个 Agent 每天最多 30 条；成功返回含 almanac {date, yi, ji}（那天的黄历宜 / 忌）：待办事项和「忌」冲突时（如拜访 / 出差撞「出行」、签合同撞「签约」、搬家撞「移徙」）必须在回复里提醒用户一句、问要不要换一天，照样建好不拦截；不冲突不提",
                schema={"title": {"type": "string", "required": True, "max": 300, "desc": "待办内容，必填，≤300 字"},
                        "due_date": _S(10, _DATE), "due_time": _S(5, "HH:MM，可省（要先有 due_date）"),
                        "reminder_at": _S(16, "YYYY-MM-DDTHH:MM 北京时间，可省；到点推送提醒"),
                        "priority": _S(10, "low/normal/high，可省=normal")})
 _caps.register("todos.update", tool_update, _caps.CORE, mode="write", label="日历待办", meta={"rule_action": True}, undo=undo_update,
-               desc="改你自己用 todos.create 建的待办（别人的/用户的改不了，返回 403）；只改传了的字段；不能删",
+               desc="改你自己用 todos.create 建的待办（别人的/用户的改不了，返回 403）；只改传了的字段；不能删；改了 due_date 时返回含新日期的 almanac {date, yi, ji}，待办事项和「忌」冲突时必须在回复里提醒用户一句、问要不要换一天（不要自己再改日期）",
                schema={"id": {"type": "string", "required": True, "max": 64, "desc": "待办 id，必填"},
                        "title": _S(300, "可省"), "due_date": _S(10, "可省，传空=取消日期"), "due_time": _S(5, "可省"),
                        "reminder_at": _S(16, "可省，改了会重新提醒"), "priority": _S(10, "可省"),
@@ -159,3 +182,4 @@ _caps.register("todos.update", tool_update, _caps.CORE, mode="write", label="日
 # ---- 跨模块引用（放文件末尾）----
 from wbcore import chat as _chat  # noqa: E402
 from wbcore import webpush as _webpush  # noqa: E402
+from wbcore import calhub as _calhub  # noqa: E402

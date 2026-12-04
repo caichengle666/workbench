@@ -313,7 +313,7 @@ class AssetTest(_Base):
             self.assertIn(ct, r.getheader("Content-Type"))
             self.assertIn("immutable", r.getheader("Cache-Control") or "")
         from packs.notes import views as nviews
-        self.assertEqual(nviews.ASSET_VER, "20261202lv2", "notes.js 改了（实时更新），?v= 要跟着改")
+        self.assertEqual(nviews.ASSET_VER, "20261204mc1", "notes.js 改了（实时更新），?v= 要跟着改")
 
 
 class CardTest(_Base):

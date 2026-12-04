@@ -195,7 +195,7 @@
 .wbm-wz-steps li.done button{border-bottom-color:rgba(15,118,110,.45);color:var(--m-ink)}
 .wbm-wz-steps li.done i{background:rgba(15,118,110,.15);color:var(--m-brand)}
 .wbm-wz-steps li.on button{border-bottom-color:var(--m-brand);color:var(--m-brand);font-weight:600}
-.wbm-wz-steps li.on i{background:var(--m-brand);color:#fff}
+.wbm-wz-steps li.on i{background:var(--m-brand);color:#fff}[data-theme=dark] .wbm-wz-steps li.on i{color:#04201d}
 .wbm-wz-body{flex:1;min-height:0;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch}
 .wbm-wz-lead{margin:0;font-size:14.5px;line-height:1.65}
 .wbm-wz-note{margin:0;font-size:13px;line-height:1.65;color:var(--m-mute)}.wbm-wz-note b{color:var(--m-ink)}

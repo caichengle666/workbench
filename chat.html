@@ -41,6 +41,8 @@ html,body{margin:0;height:100%;font:14px/1.55 -apple-system,BlinkMacSystemFont,"
 .ag .badge{background:#dc2626;color:#fff;border-radius:9px;font-size:11px;padding:0 6px;margin-left:4px}
 .main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--chatbg)}
 html.glass .main{background:var(--card2)}
+/* 有壁纸（html.wall，见 views_assets.SUB_THEME）：消息区很透，日期条和空提示加一块卡片底，不直接压在壁纸上 */
+html.wall .day span{background:var(--card)}html.wall .empty{display:table;margin:30vh auto 0;padding:4px 12px;border-radius:8px;background:var(--card)}
 .head{background:var(--card);border-bottom:1px solid var(--line);padding:0 16px;height:58px;display:flex;align-items:center;gap:10px}
 .head .back{display:none;border:0;background:none;cursor:pointer;color:var(--ink);width:34px;height:34px;margin-left:-8px;padding:0;align-items:center;justify-content:center;flex:none}
 .head svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -65,7 +67,7 @@ html.glass .main{background:var(--card2)}
 .meta{font-size:11px;color:var(--mute);margin-top:3px}
 .tray{display:none;gap:8px;padding:8px 10px 0;background:var(--card);border-top:1px solid var(--line);overflow-x:auto}
 .tray.on{display:flex}
-.tray .it{position:relative;flex:none;width:64px;height:64px;border-radius:8px;border:1px solid var(--line);background:var(--surface,#f3f4f6);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mute);overflow:hidden;text-align:center;word-break:break-all;padding:2px}
+.tray .it{position:relative;flex:none;width:64px;height:64px;border-radius:8px;border:1px solid var(--line);background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mute);overflow:hidden;text-align:center;word-break:break-all;padding:2px}
 .tray .it img{width:100%;height:100%;object-fit:cover}
 .tray .x{position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:12px;line-height:18px;padding:0;cursor:pointer}
 .ava{width:38px;height:38px;border-radius:5px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;color:#fff;background:var(--av);position:relative;overflow:hidden}
@@ -73,6 +75,7 @@ html.glass .main{background:var(--card2)}
 .ava.me{background:#576b95}
 .day{text-align:center;margin:16px 0 8px}.day span{font-size:12px;color:var(--mute);background:rgba(0,0,0,.05);border-radius:4px;padding:2px 8px}
 [data-theme=dark] .day span{background:rgba(255,255,255,.06)}
+[data-theme=dark] ::placeholder{color:var(--mute);opacity:1}
 .typing{color:var(--mute);font-size:12px;padding:0 16px 6px;min-height:18px}
 .stream .bub{opacity:.85}
 .bar{background:var(--card);border-top:1px solid var(--line);padding:10px;display:flex;gap:8px;align-items:flex-end;padding-bottom:max(10px,env(safe-area-inset-bottom))}
