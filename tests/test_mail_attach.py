@@ -231,7 +231,7 @@ class OriginalAttTest(AttBase):
         self.assertEqual(sd["to"], "")
         for k in ("---------- 转发的邮件 ----------", "发件人：张三 <zhangsan@example.com>", "主题：12 月合同", "日期：", "收件人：", "合同见附件"):
             self.assertIn(k, sd["text"])
-        st, r = self.js("POST", "/api/mail/draft/save", {"account": a["id"], "to": "legal@corp.cn", "subject": sd["subject"],
+        st, r = self.js("POST", "/api/mail/draft/save", {"account": a["id"], "to": "legal@example.com", "subject": sd["subject"],
                                                         "text": "请审合同\n" + sd["text"], "forward_of": m["id"]})
         self.assertEqual(st, 200, r)
         self.assertTrue(r["draft"]["is_forward"])
@@ -256,7 +256,7 @@ class OriginalAttTest(AttBase):
         a = self.qq()
         self.smtp_ssl.users["12345@qq.com"] = "authcode-1"
         m, uid = self.mail_with_att()
-        st, r = self.js("POST", "/api/mail/draft/save", {"account": a["id"], "to": "legal@corp.cn", "subject": "转",
+        st, r = self.js("POST", "/api/mail/draft/save", {"account": a["id"], "to": "legal@example.com", "subject": "转",
                                                         "text": "x", "forward_of": m["id"]})
         did = r["draft"]["id"]
         # 服务器上那封被删了：缓存里还有，但附件取不到
@@ -465,7 +465,7 @@ class AgentAttTest(AttBase):
         self.assertEqual(code, 200, out)
         self.assertEqual([x["name"] for x in out["draft"]["atts"]], [CN_NAME])
         # 转发：默认全带，主题 Fwd:
-        code, out = caps.call(ag, "mail.draft_save", {"forward_of": m["id"], "to": "legal@corp.cn", "text": "请审"})
+        code, out = caps.call(ag, "mail.draft_save", {"forward_of": m["id"], "to": "legal@example.com", "text": "请审"})
         self.assertEqual(code, 200, out)
         self.assertEqual(out["draft"]["subject"], "Fwd: 12 月合同")
         self.assertEqual([x["src"] for x in out["draft"]["atts"]], ["orig"])
@@ -581,7 +581,7 @@ class PageTest(AttBase):
                         self.assertEqual(pg.locator("#wbmDfTitle").inner_text(), "转发")
                         self.assertEqual(pg.locator("#wbmDfSubj").input_value(), "Fwd: 12 月采购合同（盖章版）")
                         self.assertTrue(pg.locator("#wbmDfOrig input[type=checkbox]").first.is_checked())
-                        pg.locator("#wbmDfTo").fill("legal@corp.cn")
+                        pg.locator("#wbmDfTo").fill("legal@example.com")
                         # 添加附件（上传）
                         pg.locator("#wbmDfFile").set_input_files(up)
                         pg.wait_for_selector(".wbm-df-a:not(.up)", timeout=10000)

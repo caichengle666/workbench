@@ -343,14 +343,14 @@ class ChannelTest(SendBase):
         self.assertEqual(t({"kind": "imap", "preset": "exmail", "host": "imap.exmail.qq.com"})[:3], ("smtp.exmail.qq.com", 465, "ssl"))
         self.assertEqual(t({"kind": "imap", "preset": "custom", "host": "outlook.office365.com"})[:3], ("smtp.office365.com", 587, "starttls"))
         self.assertEqual(t({"kind": "imap", "preset": "custom", "host": "imap.corp.example.com"})[:3], ("smtp.corp.example.com", 465, "ssl"))
-        self.assertEqual(t({"kind": "imap", "preset": "custom", "host": "imap.corp.cn", "smtp_port": 587})[:3], ("smtp.corp.cn", 587, "starttls"))
-        self.assertEqual(t({"kind": "imap", "preset": "custom", "host": "x", "smtp_host": "mx.corp.cn", "smtp_port": 25})[:3], ("mx.corp.cn", 25, "starttls"))
+        self.assertEqual(t({"kind": "imap", "preset": "custom", "host": "imap.example.com", "smtp_port": 587})[:3], ("smtp.example.com", 587, "starttls"))
+        self.assertEqual(t({"kind": "imap", "preset": "custom", "host": "x", "smtp_host": "mx.example.com", "smtp_port": 25})[:3], ("mx.example.com", 25, "starttls"))
         self.assertEqual(t({"kind": "imap", "auth": "oauth", "preset": "gmail", "smtp_host": "evil.example"})[:3], ("smtp.gmail.com", 465, "ssl"))
         with self.assertRaises(SourceError) as cm:
-            t({"kind": "imap", "preset": "custom", "host": "mail.corp.cn"})
+            t({"kind": "imap", "preset": "custom", "host": "mail.example.com"})
         self.assertIn("发信", cm.exception.msg)
         self.assertTrue(sender.describe({"kind": "cloudmail"})["can_send"])
-        self.assertFalse(sender.describe({"kind": "imap", "preset": "custom", "host": "mail.corp.cn"})["can_send"])
+        self.assertFalse(sender.describe({"kind": "imap", "preset": "custom", "host": "mail.example.com"})["can_send"])
         # 账号表单：可填可空，校验
         a = self.qq()
         self.assertEqual(a["send"]["label"], "smtp.qq.com:465 SSL")

@@ -1408,7 +1408,7 @@ class ProviderApiTest(Base):
         a3 = self.save({"kind": "imap", "preset": "qq", "user": "12345@qq.com", "password": "qq-code", "name": "QQ邮箱"})["account"]
         a4 = self.save({"kind": "imap", "preset": "exmail", "user": "zhang", "password": "x", "name": "企业邮"})["account"]
         a5 = self.save({"kind": "imap", "preset": "163", "user": "li@163.com", "password": "x"})["account"]
-        a6 = self.save({"kind": "imap", "preset": "custom", "user": "me@corp.cn", "password": "x", "host": "outlook.office365.com",
+        a6 = self.save({"kind": "imap", "preset": "custom", "user": "me@example.com", "password": "x", "host": "outlook.office365.com",
                         "port": 993, "security": "ssl"})["account"]
         a7 = self.save({"kind": "imap", "preset": "custom", "user": "me@example.com", "password": "x", "host": "imap.example.com",
                         "port": 993, "security": "ssl"})["account"]
