@@ -182,6 +182,8 @@ PWA_FILES = {
     "/static/rules.css": ("text/css; charset=utf-8", "static/rules.css"),
     "/static/backup.js": ("text/javascript; charset=utf-8", "static/backup.js"),   # 设置页「备份与恢复」（2026-11-30）
     "/static/backup.css": ("text/css; charset=utf-8", "static/backup.css"),
+    "/static/packs-ext.js": ("text/javascript; charset=utf-8", "static/packs-ext.js"),   # 插件页「安装扩展包」（2026-12-04）
+    "/static/packs-ext.css": ("text/css; charset=utf-8", "static/packs-ext.css"),
     "/static/logo.svg": ("image/svg+xml", "static/logo.svg"),
     "/static/favicon.png": ("image/png", "static/favicon.png"),
     "/static/icon-192.png": ("image/png", "static/icon-192.png"),
@@ -343,7 +345,7 @@ def topbar_html(mode, view):
                   f'<span class="pill hide-m">距{esc(fest[0])} <b>{fest[2]}</b> 天</span>') if fest else "")
     wx = (f'<span class="pill">{WX_ICON.get(w.get("code", 0), "☀️")} {esc(city_name())} <b>{w["temp"]}°</b></span>' if w
           else f'<span class="pill">{esc(city_name())} 天气未取到</span>')
-    macro = "".join(ext.safe_render(it["render"]) for it in ext.items("topbar"))   # 插件包的顶栏小标（如原油/汇率）
+    macro = "".join(ext.safe_render(it["render"]) for it in ext.items("topbar"))   # 插件包的顶栏小标（如汇率、数据源状态）
     return (f'<header class="topbar wb-glass"><h1><img class="tb-logo" src="/static/logo.svg" alt="">{esc(title)}</h1><div class="strip">{macro}'
             f'<span class="pill clk"><b id="topClock">--:--</b><span class="hide-m">{today.month}月{today.day}日 周{"一二三四五六日"[today.weekday()]}'
             + (f' · {esc(lunar)}' if lunar else "") + '</span></span>'

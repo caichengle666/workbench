@@ -1,0 +1,56 @@
+/* 插件页「安装扩展包」弹窗（static/packs-ext.js，2026-12-04）：外层沿用 .cd-modal / .cd-modal-box，3D 动画用 WBPop，颜色跟主题变量 */
+.px-modal .cd-modal-box.px-box{width:min(600px,96vw);max-height:88vh;overflow:auto;box-sizing:border-box;-webkit-overflow-scrolling:touch;text-align:left}
+.px-box.px-busy{cursor:progress}
+.px-top{display:flex;align-items:center;gap:10px;margin:0 0 6px}
+.px-top h3{flex:1;min-width:0;margin:0;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+.px-box button.px-x{width:32px;height:32px;padding:0;border-radius:50%;font-size:18px;line-height:1;flex:0 0 auto}
+.px-sub{font-size:12.5px;color:var(--muted);line-height:1.55;overflow-wrap:anywhere}
+.px-sub code,.px-note code,.px-pk code,.px-shared code,.px-files code{font-size:11.5px;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:0 4px;color:var(--text)}
+.px-desc{font-size:13px;line-height:1.6;margin:8px 0 4px;overflow-wrap:anywhere}
+.px-box button:not(.btn){border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;height:36px;padding:0 14px;cursor:pointer;font:inherit;font-size:13px}
+.px-box button:not(.btn):hover{border-color:var(--brand);color:var(--brand)}
+.px-box .btn{height:36px;padding:0 16px;font-size:13px}
+.px-box .btn[disabled]{opacity:.45;cursor:not-allowed}
+.px-warn{margin:10px 0;padding:10px 12px;border-radius:10px;border:1px solid #dc2626;background:rgba(220,38,38,.08);color:#991b1b;font-size:12.5px;line-height:1.6}
+.px-warn b{display:inline-block;margin-right:8px;padding:1px 7px;border-radius:6px;background:#dc2626;color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.5px}
+[data-theme=dark] .px-warn{color:#fecaca;background:rgba(220,38,38,.18);border-color:#f87171}
+.px-file{display:flex;flex-direction:column;gap:6px;margin:12px 0 4px;font-size:13px;font-weight:600}
+.px-file input{font:inherit;font-size:13px;font-weight:400;max-width:100%}
+.px-err{margin:10px 0;padding:8px 10px;border-radius:10px;background:rgba(220,38,38,.1);color:#b91c1c;font-size:12.5px;line-height:1.5;overflow-wrap:anywhere}
+.px-err ul{margin:6px 0 0;padding-left:18px}
+[data-theme=dark] .px-err{color:#fca5a5;background:rgba(220,38,38,.18)}
+.px-sec{font-size:12px;font-weight:700;color:var(--muted);margin:12px 0 6px;letter-spacing:.3px}
+.px-packs{display:flex;flex-direction:column;gap:8px}
+.px-pk{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--panel)}
+.px-pk-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13.5px}
+.px-pk-d{font-size:12px;color:var(--muted);line-height:1.5;margin-top:4px;overflow-wrap:anywhere}
+.px-pk-m{font-size:11.5px;color:var(--faint,var(--muted));margin-top:4px;overflow-wrap:anywhere}
+.px-tag{display:inline-block;font-size:10.5px;font-weight:600;line-height:1;padding:3px 6px;border-radius:6px;border:1px solid var(--line);color:var(--muted)}
+.px-tag.new{border-color:#0f766e;color:#0f766e}.px-tag.up,.px-tag.replace{border-color:#b45309;color:#b45309}
+[data-theme=dark] .px-tag.new{color:#5eead4;border-color:#5eead4}[data-theme=dark] .px-tag.up,[data-theme=dark] .px-tag.replace{color:#fbbf24;border-color:#fbbf24}
+.px-shared{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px}
+.px-files{margin:10px 0 4px;font-size:12.5px}
+.px-files summary{cursor:pointer;color:var(--brand);font-weight:600}
+.px-files ul{list-style:none;margin:6px 0 0;padding:0;max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.px-files li{display:flex;justify-content:space-between;gap:10px;padding:4px 8px;border-top:1px solid var(--line);font-size:12px}
+.px-files li:first-child{border-top:0}
+.px-files li span{color:var(--muted);white-space:nowrap}
+.px-files li code{overflow-wrap:anywhere;background:none;border:0;padding:0}
+.px-note{margin:8px 0;font-size:12.5px;line-height:1.6;color:var(--text);overflow-wrap:anywhere}
+.px-ack{display:flex;align-items:flex-start;gap:8px;margin:12px 0 0;font-size:13.5px;font-weight:600;cursor:pointer;line-height:1.45}
+.px-ack input{width:18px;height:18px;margin:1px 0 0;flex:0 0 auto}
+.px-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+.px-done{font-size:13.5px;line-height:1.6;margin:8px 0;overflow-wrap:anywhere}
+.px-done.px-rs{padding:8px 10px;border-radius:10px;background:var(--warn-soft,rgba(245,158,11,.14))}
+/* 插件卡片上的扩展包标记 / 要重启提示 */
+.pl-card .px-badge{display:inline-block;font-size:10.5px;font-weight:600;line-height:1;padding:3px 6px;border-radius:6px;border:1px solid #7c3aed;color:#6d28d9;margin-left:6px;vertical-align:middle}
+[data-theme=dark] .pl-card .px-badge{color:#c4b5fd;border-color:#c4b5fd}
+.pl-card .px-restart{margin:6px 0;padding:6px 10px;border-radius:8px;background:var(--warn-soft,rgba(245,158,11,.14));font-size:12.5px;line-height:1.5}
+@media (max-width:860px){
+  /* 手机底栏在外层页面、盖在 iframe 上面：弹窗上下各留 80px，底部按钮不被挡 */
+  .px-modal .cd-modal-box.px-box{max-height:calc(100vh - 160px - env(safe-area-inset-bottom))}
+}
+@media (max-width:600px){
+  .px-foot{justify-content:stretch}
+  .px-foot button{flex:1 1 0}
+}

@@ -59,6 +59,16 @@ def _safe_path(info):
     raise UploadError("不支持的插件包文件：%s" % path[:100])
 
 
+def looks_like_bundle(raw):
+    """是不是扩展包（根目录有 bundle.json、没有 manifest.json）：扩展包不走用户插件上传（2026-12-04）。"""
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw), "r") as zf:
+            names = set(zf.namelist()[:2000])
+    except Exception:
+        return False
+    return "bundle.json" in names and "manifest.json" not in names
+
+
 def stage_zip(raw, draft_root):
     """Validate a root-manifest ZIP and unpack it to a hidden temporary directory under draft_root.
 

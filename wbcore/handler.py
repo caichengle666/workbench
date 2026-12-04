@@ -630,6 +630,11 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/plugin-admin/list":
             self.send_json({"ok": True, "api_version": _ph.PLUGIN_API_VERSION, "plugins": _ph.list_plugins(), "drafts": _pd.list_tasks(),
                             "trash": _pd.trash_list()}); return
+        if u.path == "/api/plugin-admin/ext/status":   # 扩展包：装了哪些、要不要重启、重名冲突（2026-12-04）
+            if self.headers.get("X-WB") != "1":
+                self.send_json({"ok": False, "msg": "forbidden"}, 403); return
+            from wbcore.plugins import packs_ext as _pext
+            self.send_json(_pext.status()); return
         if u.path == "/api/settings/navidrome":
             self.send_json({"ok": True, "navidrome": navidrome_settings_info()}); return
         if u.path == "/api/settings/music":   # 音乐源列表（不含密码、API Key、cookie）
@@ -1239,7 +1244,8 @@ class Handler(BaseHTTPRequestHandler):
         rt = _ext.find("stream_post", "path", u.path)   # 大请求体（分块上传）：读请求体之前交给包，包自己流式读
         if rt:
             self._stream_post(u, ln, rt); return
-        if ln > (8 * 1024 * 1024 if u.path in ("/api/plugin-admin/upload", "/api/agent/plugin/upload")
+        if ln > (16 * 1024 * 1024 if u.path == "/api/plugin-admin/ext/stage"
+                 else 8 * 1024 * 1024 if u.path in ("/api/plugin-admin/upload", "/api/agent/plugin/upload")
                  else 15 * 1024 * 1024 if u.path in ("/api/chat/upload", "/api/agent/upload")
                  else 1024 * 1024 if u.path in ("/api/agent/fs/write", "/api/agent/exec")
                  else 512 * 1024 if u.path == "/api/player/state"
@@ -1254,6 +1260,8 @@ class Handler(BaseHTTPRequestHandler):
             aid = agent_from_token(self.headers.get("Authorization", ""))
             if not aid:
                 self.send_json({"ok": False, "msg": "bad agent token"}, 401); return
+            if u.path.startswith(("/api/agent/plugin/ext", "/api/agent/packs-ext", "/api/agent/plugin-admin/")):   # 扩展包只给用户装（2026-12-04）
+                self.send_json({"ok": False, "error": "ext_user_only", "msg": "扩展包是完整权限的代码，只能由用户在插件页「安装扩展包」安装；Agent 不能安装、升级或卸载扩展包"}, 403); return
             if u.path == "/api/agent/plugin/upload":
                 if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() not in ("application/zip", "application/octet-stream"):
                     self.send_json({"ok": False, "msg": "Content-Type 必须是 application/zip"}, 415); return
@@ -1504,6 +1512,35 @@ class Handler(BaseHTTPRequestHandler):
         # JSON 接口：要求自定义头，挡掉跨站表单提交（CSRF）
         if self.headers.get("X-WB") != "1":
             self.send_json({"ok": False, "msg": "forbidden"}, 403); return
+        if u.path.startswith("/api/plugin-admin/ext/"):   # 扩展包：上传预览 / 安装 / 取消（2026-12-04，wbcore/plugins/packs_ext.py）；再加同源校验
+            from wbcore.plugins import packs_ext as _pext
+            if not _util.same_origin(self.headers):
+                self.send_json({"ok": False, "msg": "forbidden"}, 403); return
+            if u.path == "/api/plugin-admin/ext/stage":
+                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() not in ("application/zip", "application/octet-stream"):
+                    self.send_json({"ok": False, "msg": "Content-Type 必须是 application/zip"}, 415); return
+                fn = lambda: _pext.stage(raw)   # noqa: E731
+            else:
+                try:
+                    body = json.loads(raw.decode("utf-8") or "{}")
+                except Exception:
+                    self.send_json({"ok": False, "msg": "bad json"}, 400); return
+                if not isinstance(body, dict):
+                    self.send_json({"ok": False, "msg": "要传 JSON 对象"}, 400); return
+                if u.path == "/api/plugin-admin/ext/install":
+                    fn = lambda: dict(_pext.install(body.get("token"), body.get("ack")), plugins=_ph.list_plugins(), trash=_pd.trash_list())   # noqa: E731
+                elif u.path == "/api/plugin-admin/ext/cancel":
+                    fn = lambda: _pext.cancel(body.get("token"))   # noqa: E731
+                else:
+                    self.send_json({"ok": False, "msg": "not found"}, 404); return
+            try:
+                out = fn()
+            except _pext.ExtError as e:
+                self.send_json({"ok": False, "msg": str(e), "problems": e.problems, "code": e.code}, e.status); return
+            except Exception as e:
+                print("[packs-ext] 出错：%r" % (e,), flush=True)
+                self.send_json({"ok": False, "msg": "扩展包处理出错：%s" % str(e)[:160]}, 500); return
+            self.send_json(out); return
         if u.path == "/api/plugin-admin/upload":
             if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() not in ("application/zip", "application/octet-stream"):
                 self.send_json({"ok": False, "msg": "Content-Type 必须是 application/zip"}, 415); return
@@ -1598,6 +1635,8 @@ class Handler(BaseHTTPRequestHandler):
             code, out = _ph.call_capability(m.group(1), m.group(2), args, confirmed=body.get("confirm") is True)
             self.send_json(out, code); return
         if u.path in ("/api/plugin-admin/uninstall", "/api/plugin-admin/restore", "/api/plugin-admin/purge"):   # 删除进回收站 / 从回收站恢复
+            if not _util.same_origin(self.headers):   # 2026-12-04：扩展包也走这里（ext: 开头的回收站项），加同源校验
+                self.send_json({"ok": False, "msg": "forbidden"}, 403); return
             if not isinstance(payload, dict):
                 self.send_json({"ok": False, "msg": "bad json"}, 400); return
             if u.path.endswith("uninstall"):

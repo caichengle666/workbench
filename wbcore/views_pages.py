@@ -102,7 +102,7 @@ AC_SET_HTML = ('<div class="widget wb-glass ak-card ac-set" id="acSet"><div clas
 
 
 # 备份与恢复（2026-11-30，wbcore/backup.py + static/backup.js|css）：设置页里一张卡片，弹窗用 WBPop
-BACKUP_VER = "20261202bk4"
+BACKUP_VER = "20261204bk5"
 BACKUP_HTML = ('<link rel="stylesheet" href="/static/backup.css?v=' + BACKUP_VER + '">'
                '<div class="widget wb-glass ak-card bk-card" id="bk-card"><div class="widget-h"><h2>备份与恢复</h2></div>'
                '<div class="widget-b"><div class="meta">加载中…</div></div></div>'
@@ -125,6 +125,12 @@ def rules_html():
             '保存规则 = 授权它的动作；Agent 提议的规则要你点「启用」才生效</span></div>' + RULES_HTML)
 
 
+# 安装扩展包（2026-12-04，wbcore/plugins/packs_ext.py + static/packs-ext.js|css）：插件页顶部按钮 → 3D 弹窗，不跳页
+PACKS_EXT_VER = "20261204px1"
+PACKS_EXT_TAGS = ('<link rel="stylesheet" href="/static/packs-ext.css?v=' + PACKS_EXT_VER + '">'
+                  '<script defer src="/static/packs-ext.js?v=' + PACKS_EXT_VER + '"></script>')
+
+
 def plugins_html(view=""):
     if view == RULES_VIEW:
         return rules_html()
@@ -134,12 +140,13 @@ def plugins_html(view=""):
         return (plugin_tabs(pid) + '<div class="d-head"><h2>' + esc(name) + '</h2></div>'
                 + (('<div class="widget wb-glass pl-pagew"><iframe class="pl-frame" id="plFrame" src="/plugin-ui/' + esc_attr(pid) + '/index.html" '
                     'title="' + esc_attr(name) + '" loading="lazy"></iframe></div>') if _ph.plugin_status(pid) == "on" and _ph.plugin_has_page(pid) else "")
-                + NAV_PINS_ASSETS + '<div id="pl-list" data-only="' + esc_attr(pid) + '"><div class="meta">加载中…</div></div>'
+                + NAV_PINS_ASSETS + PACKS_EXT_TAGS + '<div id="pl-list" data-only="' + esc_attr(pid) + '"><div class="meta">加载中…</div></div>'
                 + ext_assets("plugins", "<script>" + PLUGINS_JS + "</script>"))
     return (plugin_tabs("") + '<div class="d-head"><h2>插件</h2><span class="sub">上传只会创建待检查草稿；预览/试跑后还要由你显式启用</span></div>'
             '<div class="pl-bar"><input id="pl-upload-file" type="file" accept=".zip,application/zip" aria-label="选择 ZIP 插件包">'
             '<button class="btn" data-pl="upload">上传 ZIP 并校验</button><span class="meta" id="pl-upload-status" role="status"></span>'
-            '<button data-pl="reload">刷新列表</button></div>'
+            '<button type="button" id="pxOpen" data-px-open="1" title="上传扩展包 zip（完整权限的整包功能，比如自己写的专用页面）">安装扩展包</button>'
+            '<button data-pl="reload">刷新列表</button></div>' + PACKS_EXT_TAGS +
             '<div class="pl-help" style="margin:0 0 14px">ZIP 根目录需直接包含 manifest.json，可带 plugin.py 和 page/ 页面资源；最多 8MB、50 个文件。上传会静态校验并放入草稿，不会安装或启用。Python 试跑在工作台服务端执行，并非操作系统安全沙箱；只上传你信任的代码。写法见 docs/PLUGIN_DEV.md。</div>'
             + NAV_PINS_HTML +
             '<div id="pl-list"><div class="meta">加载中…</div></div>'

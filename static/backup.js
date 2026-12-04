@@ -33,10 +33,22 @@
       body.innerHTML = '<div class="meta">备份信息读不了：' + esc(e.message) + "</div>";
     });
   }
+  /* 自动备份实际备的类别：后端算好的 settings.auto_categories（旧后端没有就按旧规则推） */
+  function autoCats() {
+    var a = D.settings.auto, ac = D.settings.auto_categories;
+    if (ac && typeof ac.length === "number") { return ac; }
+    return D.categories.filter(function (c) {
+      return c.id === "files" ? a.include_files : c.id === "secrets" ? a.include_secrets : c.default;
+    }).map(function (c) { return c.id; });
+  }
   function autoText(a) {
     if (!a.enabled) { return "自动备份已关闭"; }
+    var on = autoCats(), miss = [];
+    D.categories.forEach(function (c) { if (!c.secret && !c.big && on.indexOf(c.id) < 0) { miss.push(c.label); } });
     return "自动备份：" + (a.freq === "weekly" ? "每" + WD[a.weekday] : "每天") + " " + esc(a.time) + " · 保留 " + a.keep + " 份" +
-      (a.include_files ? " · 含快传文件" : "") + (a.include_secrets ? " · 含密钥" : "");
+      ' · <span class="bk-ac-n">备份 ' + on.length + "/" + D.categories.length + " 类</span>" +
+      (on.indexOf("files") >= 0 ? " · 含快传文件" : "") + (on.indexOf("secrets") >= 0 ? ' · <span class="bk-ac-sec">含密钥</span>' : "") +
+      (miss.length ? '<small class="bk-ac-miss">不备：' + esc(miss.join("、")) + "</small>" : "");
   }
   function render() {
     var a = D.settings.auto, st = D.state || {}, h = [];
@@ -118,7 +130,7 @@
     var h = ['<h3 id="bkTitle">立即备份并下载</h3><div class="sub">勾选要放进备份的内容，生成后自动下载。</div><div class="bk-cats">'];
     D.categories.forEach(function (c) {
       if (c.secret || c.big) { return; }
-      h.push('<label class="bk-cat"><input type="checkbox" data-cat="' + c.id + '"' + (c.default ? " checked" : "") + "><span><b>" + esc(c.label) +
+      h.push('<label class="bk-cat"><input type="checkbox" data-cat="' + W.escAttr(c.id) + '"' + (c.default ? " checked" : "") + "><span><b>" + esc(c.label) +
         "</b><small>" + esc(c.desc) + " · " + size(c.bytes) + "</small></span></label>");
     });
     var f = catOf("files"), s = catOf("secrets");
@@ -243,7 +255,7 @@
       (p.app && p.app.commit ? " · 版本 " + esc(p.app.commit) : "") + " · 校验通过</div>"];
     h.push('<div class="bk-sub2">选择要恢复的内容（没勾的保持现状不动）：</div><div class="bk-cats">');
     p.categories.forEach(function (c) {
-      h.push('<label class="bk-cat' + (c.secret ? " bk-sec" : "") + '"><input type="checkbox" data-rc="' + c.id + '"' + (c.secret ? "" : " checked") +
+      h.push('<label class="bk-cat' + (c.secret ? " bk-sec" : "") + '"><input type="checkbox" data-rc="' + W.escAttr(c.id) + '"' + (c.secret ? "" : " checked") +
         "><span><b>" + esc(c.label) + "</b><small>备份里 " + c.items + " " + esc(c.unit) + " · " + size(c.bytes) +
         (c.secret ? " · 会把登录口令换成备份里的" : "") + "</small></span></label>");
     });
@@ -290,27 +302,46 @@
 
   /* ---------- 自动备份设置 ---------- */
   function openAuto(from) {
-    var a = D.settings.auto, opts = "";
+    var a = D.settings.auto, opts = "", on = autoCats();
+    var has = function (id) { return on.indexOf(id) >= 0; };
     for (var i = 0; i < 7; i++) { opts += '<option value="' + i + '"' + (a.weekday === i ? " selected" : "") + ">" + WD[i] + "</option>"; }
-    open('<h3 id="bkTitle">自动备份</h3><div class="sub">按服务器时间定时生成，存在服务器 ' + esc(D.dir) + "；服务停着错过了，下次启动补做一次。</div>" +
+    var h = ['<h3 id="bkTitle">自动备份</h3><div class="sub">按服务器时间定时生成，存在服务器 ' + esc(D.dir) + "；服务停着错过了，下次启动补做一次。</div>" +
       '<label class="bk-row2"><input type="checkbox" id="baOn"' + (a.enabled ? " checked" : "") + "> 开启自动备份</label>" +
       '<div class="bk-grid"><label>频率<select id="baFreq"><option value="daily"' + (a.freq === "daily" ? " selected" : "") + '>每天</option><option value="weekly"' +
       (a.freq === "weekly" ? " selected" : "") + '>每周</option></select></label>' +
       '<label id="baWdL"' + (a.freq === "weekly" ? "" : " hidden") + '>星期<select id="baWd">' + opts + "</select></label>" +
-      '<label>时间<input type="time" id="baTime" value="' + esc(a.time) + '"></label>' +
+      '<label>时间<input type="time" id="baTime" value="' + W.escAttr(a.time) + '"></label>' +
       '<label>保留份数<input type="number" id="baKeep" min="' + D.limits.keep_min + '" max="' + D.limits.keep_max + '" value="' + a.keep + '"></label></div>' +
-      '<label class="bk-row2"><input type="checkbox" id="baFiles"' + (a.include_files ? " checked" : "") + "> 包含快传文件（可能很大）</label>" +
-      '<label class="bk-row2"><input type="checkbox" id="baSec"' + (a.include_secrets ? " checked" : "") + "> 包含密钥和登录信息</label>" +
-      '<label class="bk-row2"><input type="checkbox" id="baPush"' + (a.push_on_fail ? " checked" : "") + "> 失败时推送手机通知（要先在上面「手机通知」里开启）</label>" +
-      '<div class="cd-msg" id="baMsg"></div><div class="bk-foot"><button type="button" data-bk="close">取消</button><button type="button" class="btn" data-bk="save-auto">保存</button></div>', from);
+      '<div class="bk-sub2">每次自动备份包含（以后新加的常规类别会自动包含）：</div><div class="bk-cats" id="baCats">'];
+    D.categories.forEach(function (c) {
+      if (c.secret || c.big) { return; }
+      h.push('<label class="bk-cat"><input type="checkbox" data-ac="' + W.escAttr(c.id) + '"' + (has(c.id) ? " checked" : "") + "><span><b>" + esc(c.label) +
+        "</b><small>" + esc(c.desc) + " · " + size(c.bytes) + "</small></span></label>");
+    });
+    h.push("</div>");
+    var f = catOf("files"), s = catOf("secrets");
+    if (f) {
+      h.push('<label class="bk-cat bk-opt"><input type="checkbox" data-ac="files" id="baFiles"' + (has("files") ? " checked" : "") +
+        '><span><b>包含快传文件</b><small>现在约 ' + size(f.bytes) + "（" + f.files + " 个文件），每次自动备份都会带上，可能很大</small></span></label>");
+    }
+    if (s) {
+      h.push('<label class="bk-cat bk-opt bk-sec"><input type="checkbox" data-ac="secrets" id="baSec"' + (has("secrets") ? " checked" : "") +
+        "><span><b>包含密钥和登录信息</b><small>" + esc(s.desc) + '</small></span></label><div class="bk-warn" id="baSecWarn"' +
+        (has("secrets") ? "" : " hidden") + ">勾选后每份自动备份里都有你的登录口令（哈希）、Agent 令牌和各种密钥：谁拿到备份文件谁就能用它们。</div>");
+    }
+    h.push('<label class="bk-row2"><input type="checkbox" id="baPush"' + (a.push_on_fail ? " checked" : "") + "> 失败时推送手机通知（要先在上面「手机通知」里开启）</label>" +
+      '<div class="cd-msg" id="baMsg"></div><div class="bk-foot"><button type="button" data-bk="close">取消</button><button type="button" class="btn" data-bk="save-auto">保存</button></div>');
+    open(h.join(""), from);
   }
   function saveAuto() {
     var v = function (id) { return document.getElementById(id); };
-    var keep = parseInt(v("baKeep").value, 10);
+    var keep = parseInt(v("baKeep").value, 10), cats = [], m = v("baMsg");
+    box.querySelectorAll("input[data-ac]").forEach(function (i) { if (i.checked) { cats.push(i.getAttribute("data-ac")); } });
+    if (!cats.length) { m.textContent = "至少选一项"; m.className = "cd-msg bad"; W.toast("至少选一项", { err: true }); return; }
     var body = { auto: { enabled: v("baOn").checked, freq: v("baFreq").value, weekday: parseInt(v("baWd").value, 10), time: v("baTime").value,
-      keep: keep, include_files: v("baFiles").checked, include_secrets: v("baSec").checked, push_on_fail: v("baPush").checked } };
+      keep: keep, categories: cats, push_on_fail: v("baPush").checked } };
     W.post("/api/backup/settings", body).then(function () { close(); W.toast("已保存"); load(); }, function (e) {
-      var m = v("baMsg"); m.textContent = e.message; m.className = "cd-msg bad";
+      m.textContent = e.message; m.className = "cd-msg bad";
     });
   }
 
@@ -331,6 +362,7 @@
   function onChange(e) {
     var t = e.target;
     if (t.getAttribute("data-cat") === "secrets") { var w = document.getElementById("bkSecWarn"); if (w) { w.hidden = !t.checked; } }
+    if (t.getAttribute("data-ac") === "secrets") { var w2 = document.getElementById("baSecWarn"); if (w2) { w2.hidden = !t.checked; } }
     if (t.id === "bkAck") { var go = box.querySelector("[data-bk=do-restore]"); if (go) { go.disabled = !t.checked; } }
     if (t.id === "baFreq") { document.getElementById("baWdL").hidden = t.value !== "weekly"; }
   }

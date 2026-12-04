@@ -1,0 +1,45 @@
+"""测试包。
+
+扩展包（docs/PLUGIN_DEV.md §21）的测试用仓库里的中性示例扩展包 docs/examples/ext-demo/：
+这里提供打包 / 安装的小工具，测试自己决定装到哪里（不会自动给每个测试进程装）。
+"""
+import hashlib as _hashlib
+import importlib.util as _ilu
+import io as _io
+import json as _json
+import os as _os
+import zipfile as _zipfile
+
+REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+EXT_DEMO = _os.path.join(REPO_ROOT, "docs", "examples", "ext-demo")
+
+
+def ext_demo_build():
+    """docs/examples/ext-demo/build.py 当模块用（目录名带 -，不能直接 import）。"""
+    spec = _ilu.spec_from_file_location("ext_demo_build", _os.path.join(EXT_DEMO, "build.py"))
+    mod = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def ext_demo_zip(version=None, mutate=None):
+    """示例扩展包 zip 的字节（和 build.py 打出来的一样）；mutate(data) 可以改文件内容（路径 -> 字节）后重新算清单。"""
+    b = ext_demo_build()
+    bundle, data = b.build_bundle(version)
+    if mutate:
+        mutate(data)
+        bundle["files"] = [{"path": p, "size": len(v), "sha256": _hashlib.sha256(v).hexdigest()} for p, v in sorted(data.items())]
+    buf = _io.BytesIO()
+    with _zipfile.ZipFile(buf, "w", _zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("bundle.json", _json.dumps(bundle, ensure_ascii=False))
+        for p in sorted(data):
+            zf.writestr(p, data[p])
+    return buf.getvalue()
+
+
+def install_ext_demo(dest):
+    """把示例扩展包直接装进扩展包目录 dest（和 `build.py --install` 一样）。返回 bundle。"""
+    b = ext_demo_build()
+    bundle, data = b.build_bundle()
+    b.install_dir(bundle, data, dest)
+    return bundle

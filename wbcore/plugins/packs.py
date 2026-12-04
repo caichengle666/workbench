@@ -25,11 +25,21 @@
 
 启用状态存在 data/plugins_state.json 的 "packs" 里；没有记录时看 workbench.json 的 "packs" 列表。
 一个包导入或登记出错，只把这个包标成出错，内核和别的包照常。
+
+扩展包（2026-12-04，docs/PLUGIN_DEV.md §21）：和内置包同一套 register(r)、同进程运行、功能完全一样，只是代码不随镜像，
+由用户在插件页「安装扩展包」上传 zip 装到状态目录 <state>/packs_ext/（容器里 /data/packs_ext；环境变量 WB_PACKS_EXT 可改，
+开发 / 测试用）。启动时 packs/ 和 packs_ext/ 一起扫描；packs_ext 目录追加在 `packs` 包的 __path__ 末尾，所以扩展包里
+`from packs.common import …`、`packs.<包 id>.core` 这类 import 不用改。规矩：
+  - 内置优先：packs/ 里先找到；扩展包 id 和内置包 id 一样时扩展包那份一律不加载（EXT_CONFLICTS 里记一笔），安装时也直接拒绝。
+  - packs/ 里只剩 __pycache__ 的空目录（老部署 git pull 删掉某个包、改由扩展包提供之后）不当成包，免得把同名扩展包挡掉。
+  - 安装 / 升级 / 卸载 / 回退在 wbcore/plugins/packs_ext.py；这里只管加载（load_packs、load_ext）和撤掉登记（unload_ext）。
 """
+import hashlib
 import importlib
 import json
 import os
 import re
+import sys
 import threading
 import time
 
@@ -52,6 +62,62 @@ PACK_MODULES = []   # 给 app.py 兼容层导出名字用
 
 def packs_dir():
     return os.path.join(BASE, "packs")
+
+
+def ext_dir():
+    """扩展包目录：WB_PACKS_EXT（开发 / 测试用）> <状态根>/packs_ext。不存在也照样返回（装第一个扩展包时才建）。"""
+    d = os.environ.get("WB_PACKS_EXT", "").strip()
+    return os.path.abspath(d) if d else os.path.join(STATE_DIR, "packs_ext")
+
+
+EXT_CONFLICTS = {}   # 扩展包目录里和内置包重名、因此没加载的 id -> 说明
+LOADED_SIG = {}      # 扩展包 id -> 加载那一刻它目录里代码的指纹（判断升级要不要重启）
+LOADED_SHARED = {}   # 扩展包共享模块文件名（common.py）-> 加载那一刻的 sha256
+
+
+def is_ext(pid):
+    return bool((PACKS.get(pid) or {}).get("ext"))
+
+
+def _ensure_ext_path():
+    """把扩展包目录追加到 `packs` 包的 __path__ 末尾（内置 packs/ 在前，同名时内置优先）。
+    装了新文件后也调一次：清掉导入系统对这个目录的缓存，新放进去的模块才找得到。"""
+    try:
+        import packs as _pkg
+    except Exception:
+        return
+    d = ext_dir()
+    path = getattr(_pkg, "__path__", None)
+    if isinstance(path, list) and d not in path:
+        path.append(d)
+    sys.path_importer_cache.pop(d, None)
+    importlib.invalidate_caches()
+
+
+def tree_sig(root):
+    """目录里代码文件（不含 __pycache__）的指纹：sha256(相对路径 + 内容) 逐个累加。"""
+    h = hashlib.sha256()
+    try:
+        for dp, dns, fns in os.walk(root):
+            dns[:] = sorted(x for x in dns if x != "__pycache__")
+            for fn in sorted(fns):
+                if fn.endswith((".pyc", ".pyo")):
+                    continue
+                fp = os.path.join(dp, fn)
+                h.update(os.path.relpath(fp, root).replace(os.sep, "/").encode("utf-8") + b"\0")
+                with open(fp, "rb") as f:
+                    h.update(hashlib.sha256(f.read()).digest())
+    except OSError:
+        return ""
+    return h.hexdigest()
+
+
+def file_sha(path):
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return ""
 
 
 def _state_file():
@@ -453,8 +519,8 @@ def safe_render(fn, *args):
         return ""
 
 
-def _read_manifest(d):
-    with open(os.path.join(packs_dir(), d, "manifest.json"), encoding="utf-8") as f:
+def _read_manifest(d, base=None):
+    with open(os.path.join(base or packs_dir(), d, "manifest.json"), encoding="utf-8") as f:
         m = json.load(f)
     if not isinstance(m, dict):
         raise ValueError("manifest.json 不是对象")
@@ -465,51 +531,168 @@ def _read_manifest(d):
     return m
 
 
+def _is_pack_dir(base, d):
+    """packs/<d> 或 packs_ext/<d> 算不算一个包：名字合规、是目录（不是符号链接）、有 manifest.json 或 pack.py。
+    只剩 __pycache__ 的空目录不算（老部署 git pull 删掉包之后会留下）。"""
+    p = os.path.join(base, d)
+    return (bool(ID_RE.fullmatch(d)) and os.path.isdir(p) and not os.path.islink(p)
+            and (os.path.isfile(os.path.join(p, "manifest.json")) or os.path.isfile(os.path.join(p, "pack.py"))))
+
+
+def _scan_dir(base, ext=False):
+    try:
+        names = sorted(os.listdir(base))
+    except OSError:
+        names = []
+    out = []
+    for d in names:
+        if not _is_pack_dir(base, d):
+            continue
+        e = {"id": d, "manifest": {}, "module": None, "error": "", "order": 50, "ext": ext,
+             "path": os.path.join(base, d)}
+        try:
+            e["manifest"] = _read_manifest(d, base)
+            e["order"] = float(e["manifest"].get("order", 50))
+        except Exception as ex:
+            e["error"] = "manifest.json 有问题：%s" % str(ex)[:160]
+        out.append(e)
+    return out
+
+
+def _register_entry(e, module=None):
+    """导入一个包并让它登记（module 给了 = 用已经导入过的模块重新登记，扩展包卸载后同版本再装时用）。出错只标这个包。"""
+    before = {k: len(v) for k, v in _REG.items()}
+    try:
+        mod = module or importlib.import_module("packs.%s.pack" % e["id"])
+        if not callable(getattr(mod, "register", None)):
+            raise ValueError("pack.py 里没有 register(r)")
+        mod.register(Registrar(e["id"]))
+        e["module"] = mod
+        for sub in getattr(mod, "MODULES", ()):
+            if sub not in PACK_MODULES:
+                PACK_MODULES.append(sub)
+    except Exception as ex:
+        for k, n in before.items():   # 登记到一半出错：撤掉它已登记的
+            del _REG[k][n:]
+        _caps.unregister_provider(e["id"])
+        try:
+            from wbcore.plugins import events as _events
+            _events.unregister_provider(e["id"])
+        except Exception:
+            pass
+        e["error"] = "加载失败：%s" % str(ex)[:200]
+        print("[packs] %s 没加载：%r" % (e["id"], ex), flush=True)
+    if e.get("ext"):
+        LOADED_SIG[e["id"]] = tree_sig(e["path"])
+        _note_shared()
+
+
+def _note_shared():
+    """记下已经导入的扩展包共享模块（packs_ext/<名>.py）的指纹：升级时内容变了就要重启。"""
+    base = ext_dir()
+    try:
+        names = os.listdir(base)
+    except OSError:
+        return
+    for n in names:
+        if n.endswith(".py") and ("packs." + n[:-3]) in sys.modules and n not in LOADED_SHARED:
+            mod = sys.modules.get("packs." + n[:-3])
+            if os.path.dirname(os.path.abspath(getattr(mod, "__file__", "") or "")) == os.path.abspath(base):
+                LOADED_SHARED[n] = file_sha(os.path.join(base, n))
+
+
 def load_packs():
-    """进程启动时（wbcore 导入完）调一次：导入每个包并让它登记。出错只标这个包。"""
+    """进程启动时（wbcore 导入完）调一次：导入每个包（packs/ 和扩展包 packs_ext/）并让它登记。出错只标这个包。"""
     with _lock:
         if _loaded[0]:
             return
         _loaded[0] = True
-        try:
-            names = sorted(os.listdir(packs_dir()))
-        except FileNotFoundError:
-            names = []
-        found = []
-        for d in names:
-            if not ID_RE.fullmatch(d) or not os.path.isdir(os.path.join(packs_dir(), d)):
+        found = _scan_dir(packs_dir())
+        for e in found:
+            PACKS[e["id"]] = e
+        _ensure_ext_path()
+        for e in _scan_dir(ext_dir(), ext=True):
+            if e["id"] in PACKS:   # 内置优先：同名的扩展包不加载
+                EXT_CONFLICTS[e["id"]] = "和内置包「%s」重名，扩展包里的这份没有加载（内置优先）" % e["id"]
+                print("[packs] 扩展包 %s 和内置包重名，没加载" % e["id"], flush=True)
                 continue
-            e = {"id": d, "manifest": {}, "module": None, "error": "", "order": 50}
+            PACKS[e["id"]] = e
+            found.append(e)
+        for e in sorted(found, key=lambda x: (x["order"], x["id"])):
+            if not e["error"]:
+                _register_entry(e)
+
+
+def load_ext(pids):
+    """热加载扩展包（安装后不用重启的情况，判断在 packs_ext.py）：按 order 导入并登记。返回 {id: 出错说明或 ""}。
+    已经导入过、代码没变的（卸载后同版本再装）直接用内存里的模块重新登记。"""
+    out = {}
+    with _lock:
+        _ensure_ext_path()
+        base = ext_dir()
+        ents = []
+        for pid in pids:
+            if pid in PACKS:
+                out[pid] = "" if is_ext(pid) and not PACKS[pid].get("error") else "已经在了"
+                continue
+            if not _is_pack_dir(base, pid):
+                out[pid] = "扩展包目录里没有它"
+                continue
+            e = {"id": pid, "manifest": {}, "module": None, "error": "", "order": 50, "ext": True,
+                 "path": os.path.join(base, pid)}
             try:
-                e["manifest"] = _read_manifest(d)
+                e["manifest"] = _read_manifest(pid, base)
                 e["order"] = float(e["manifest"].get("order", 50))
             except Exception as ex:
                 e["error"] = "manifest.json 有问题：%s" % str(ex)[:160]
-            PACKS[d] = e
-            found.append(e)
-        for e in sorted(found, key=lambda x: (x["order"], x["id"])):
+            PACKS[pid] = e
+            EXT_CONFLICTS.pop(pid, None)
+            ents.append(e)
+        for e in sorted(ents, key=lambda x: (x["order"], x["id"])):
             if e["error"]:
+                out[e["id"]] = e["error"]
                 continue
-            before = {k: len(v) for k, v in _REG.items()}
-            try:
-                mod = importlib.import_module("packs.%s.pack" % e["id"])
-                if not callable(getattr(mod, "register", None)):
-                    raise ValueError("pack.py 里没有 register(r)")
-                mod.register(Registrar(e["id"]))
-                e["module"] = mod
-                for sub in getattr(mod, "MODULES", ()):
-                    PACK_MODULES.append(sub)
-            except Exception as ex:
-                for k, n in before.items():   # 登记到一半出错：撤掉它已登记的
-                    del _REG[k][n:]
-                _caps.unregister_provider(e["id"])
-                try:
-                    from wbcore.plugins import events as _events
-                    _events.unregister_provider(e["id"])
-                except Exception:
-                    pass
-                e["error"] = "加载失败：%s" % str(ex)[:200]
-                print("[packs] %s 没加载：%r" % (e["id"], ex), flush=True)
+            cached = sys.modules.get("packs.%s.pack" % e["id"])
+            _register_entry(e, module=cached)
+            out[e["id"]] = e["error"]
+        _enabled_cache["map"] = None
+    _after_change()
+    return out
+
+
+def unload_ext(pid):
+    """撤掉一个扩展包在内存里的全部登记（卸载时；它已经停用）。模块留在 sys.modules 里，重启后才真正没了。"""
+    with _lock:
+        e = PACKS.get(pid)
+        if not e or not e.get("ext"):
+            return False
+        for k in _REG:
+            _REG[k][:] = [r for r in _REG[k] if r[2] != pid]
+        _caps.unregister_provider(pid)
+        try:
+            from wbcore.plugins import events as _events
+            _events.unregister_provider(pid)
+        except Exception:
+            pass
+        PACKS.pop(pid, None)
+        _enabled_cache["map"] = None
+    _after_change()
+    return True
+
+
+def _after_change():
+    """包登记变了（热加载 / 卸载）：前端资源预登记、旧 app.API_KEYS 快照跟着更新。"""
+    try:
+        from wbcore import views_assets as _va
+        for it in items("asset", all_packs=True):
+            _va.ext_assets(it["name"], it["html"])
+    except Exception as ex:
+        print("[packs] 预登记前端资源出错：%r" % (ex,), flush=True)
+    try:
+        from wbcore import apikeys as _ak
+        _ak.API_KEYS = [tuple(row[:5]) for row in _ak.api_keys(all_packs=True)]
+    except Exception:
+        pass
 
 
 # ---- 包参数 ----
@@ -671,15 +854,21 @@ def list_packs():
         on = enabled(pid)
         st = "error" if e["error"] else ("on" if on else "off")
         manager_group = "mine" if m.get("manager_group") == "mine" else "builtin"
+        ext = bool(e.get("ext"))
         rows.append({
             "id": pid, "name": str(m.get("name") or pid)[:40], "desc": str(m.get("desc") or "")[:300],
-            "version": str(m.get("version") or "")[:40], "kind": "第一方",
-            "builtin": True, "removable": True, "manager_group": manager_group,
+            "version": str(m.get("version") or "")[:40], "kind": "扩展包" if ext else "第一方",
+            "builtin": True, "removable": True, "manager_group": manager_group, "ext": ext,
             "status": st, "status_text": {"on": "已启用", "off": "未启用", "error": "出错"}[st],
             "problems": [e["error"]] if e["error"] else [], "last_error": e["error"], "schedule": "",
             "last_run": 0, "stale": False, "capabilities": [], "settings": pack_settings(pid), "log": [],
             "provides": [str(x)[:60] for x in (m.get("provides") or [])][:12],
         })
+    try:   # 扩展包：来自哪个扩展包、要不要重启；装好了但要重启才加载的也列一行
+        from wbcore.plugins import packs_ext as _pe
+        rows = _pe.decorate_rows(rows)
+    except Exception as ex:
+        print("[packs] 扩展包信息出错：%r" % (ex,), flush=True)
     return rows
 
 

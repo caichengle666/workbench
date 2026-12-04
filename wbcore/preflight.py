@@ -28,13 +28,25 @@ def _state_root(root, environ):
     return os.path.abspath(os.fspath(environ.get("WB_STATE_DIR") or root))
 
 
-def _load_seed(root):
-    try:
-        with open(os.path.join(root, "packs", "legacy_instance.json"), encoding="utf-8") as stream:
-            value = json.load(stream)
-    except (OSError, ValueError, TypeError):
-        return None
-    return value if isinstance(value, dict) and isinstance(value.get("instance"), dict) else None
+def _ext_root(root, environ):
+    """扩展包目录（2026-12-04）：WB_PACKS_EXT > <状态根>/packs_ext。"""
+    ext = (environ or {}).get("WB_PACKS_EXT", "")
+    return os.path.abspath(ext) if str(ext).strip() else os.path.join(_state_root(root, environ or {}), "packs_ext")
+
+
+def _load_seed(root, environ=None):
+    paths = [os.path.join(root, "packs", "legacy_instance.json")]
+    if environ is not None:   # 2026-12-04：样板也可以随扩展包装在 packs_ext/ 里
+        paths.append(os.path.join(_ext_root(root, environ), "legacy_instance.json"))
+    for path in paths:
+        try:
+            with open(path, encoding="utf-8") as stream:
+                value = json.load(stream)
+        except (OSError, ValueError, TypeError):
+            continue
+        if isinstance(value, dict) and isinstance(value.get("instance"), dict):
+            return value
+    return None
 
 
 def _declared_list(seed, key):
@@ -60,7 +72,7 @@ def inspect(root=None, environ=None):
         result["status"] = "configured" if valid else "malformed"
         result["action"] = _CONFIGURED_ACTION if valid else _MALFORMED_ACTION
         return result
-    seed = _load_seed(root)
+    seed = _load_seed(root, env)
     marks = _declared_list(seed, "marks")
     env_names = _declared_list(seed, "env")
     found_marks = [name for name in marks if os.path.exists(os.path.join(state_root, *name.split("/")))]
@@ -240,9 +252,9 @@ def _manifest_errors(manifest, dirname):
     return errors
 
 
-def _pack_ids(root):
+def _pack_ids(root, base=None):
     result = set()
-    base = os.path.join(root, "packs")
+    base = base or os.path.join(root, "packs")
     try:
         names = os.listdir(base)
     except OSError:
@@ -252,6 +264,19 @@ def _pack_ids(root):
         if _PLUGIN_ID.fullmatch(name) and os.path.isdir(path) and os.path.isfile(os.path.join(path, "pack.py")):
             result.add(name)
     return result
+
+
+_EXT_HINT = ("（如果它是扩展包里的包：换到不含这个包的镜像之前，先把扩展包装进状态目录的 packs_ext/，"
+             "见 docs/DEVELOP.md「扩展包」→「从内置包迁到扩展包」）")
+
+
+def _ext_uninstalled(state_root):
+    try:
+        with open(os.path.join(state_root, "data", "plugins_state.json"), encoding="utf-8") as stream:
+            value = json.load(stream).get("packs_ext_uninstalled")
+    except (OSError, ValueError, TypeError, AttributeError):
+        return set()
+    return set(k for k in value if isinstance(k, str)) if isinstance(value, dict) else set()
 
 
 def _read_plugins_state(root, blockers):
@@ -302,12 +327,15 @@ def inspect_compatibility(root=None, environ=None):
             cfg_status = "invalid"
             blockers.append("workbench.json 无法解析为 JSON 对象；部署已阻止，原文件不会被改动")
 
-    pack_ids = _pack_ids(root)
+    builtin_ids = _pack_ids(root)
+    ext_ids = _pack_ids(root, _ext_root(root, env))   # 2026-12-04：装在 packs_ext/ 的扩展包也算「有这个包」
+    pack_ids = builtin_ids | ext_ids
+    ext_gone = _ext_uninstalled(state_root)          # 用户在插件页卸载了的扩展包：不当成缺包
     if config is not None and isinstance(config, dict):
         configured_packs = config.get("packs", [])
         if isinstance(configured_packs, list) and all(isinstance(pid, str) for pid in configured_packs):
-            for pid in sorted(set(configured_packs) - pack_ids):
-                blockers.append("workbench.json 启用了当前发行版不存在的内置包：%s" % pid)
+            for pid in sorted(set(configured_packs) - pack_ids - ext_gone):
+                blockers.append("workbench.json 启用了当前发行版不存在的内置包：%s%s" % (pid, _EXT_HINT))
 
     plugin_root = os.path.join(state_root, "plugins")
     plugin_blockers = []
@@ -390,8 +418,8 @@ def inspect_compatibility(root=None, environ=None):
             continue
         if pid not in dirs:
             plugin_blockers.append("data/plugins_state.json 启用了缺失的自定义插件：%s" % pid)
-    for pid in sorted(pack_override_ids - pack_ids):
-        blockers.append("data/plugins_state.json 含当前发行版不存在的内置包状态：%s" % pid)
+    for pid in sorted(pack_override_ids - pack_ids - ext_gone):
+        blockers.append("data/plugins_state.json 含当前发行版不存在的内置包状态：%s%s" % (pid, _EXT_HINT))
     blockers.extend(plugin_blockers)
     retired_active = sorted(enabled_ids.intersection(RETIRED_PLUGIN_IDS))
     return {

@@ -2,6 +2,8 @@
 
 > **插件互通**：第一期「能力注册表」已做（`wbcore/plugins/capabilities.py`，见下「能力注册表」和 `docs/PLUGIN_DEV.md` §11）。**第二期「事件总线 + 联动页」已做**（`wbcore/plugins/events.py`、`wbcore/plugins/rules.py`，见下「事件总线与联动」和 `docs/PLUGIN_DEV.md` §14）。**第三期已做**（2026-11-29，用户插件并入同一协议：插件 API v2，见下「用户插件互通（第三期）」和 `docs/PLUGIN_DEV.md` §2–§4、§6–§10）。
 
+更新：2026-12-04（扩展包：插件页「安装扩展包」上传 zip，装到状态目录 `packs_ext/`，和内置包同一套 `register(r)`、同进程、完整权限，Agent 不能装；升级 / 卸载 / 回退走回收站，`packs_ext/` 进备份「插件」类；中性示例 `docs/examples/ext-demo/`，见「扩展包」和 `docs/PLUGIN_DEV.md` §21）；2026-12-04（自动备份自选类别：自动备份设置弹窗像「立即备份」一样列出每个类别自己勾，存 `data/backup_settings.json` 的 `auto.categories` + 快照 `auto.known`，没有这两个字段时行为照旧，见「备份与恢复」→「自动备份备哪些」）。
+
 开源版初始版本。用户使用说明见根目录 `README.md`，这里写给改代码的人和 AI。插件文档只有一份：`docs/PLUGIN_DEV.md`（开发指南、设计决定与真实边界见其 §0.3）。
 
 
@@ -22,8 +24,8 @@
 - **Agent 草稿与插件操作**：`wbcore/plugins/drafts.py` 提供提案、用户点“做”、限路径文件读写/删除、action/run 子进程试跑、`ready` 和用户点“启用”的闭环。Agent 不可写正式目录或自行启用/reload。试跑限时 30 秒，草稿数据与正式数据分开，通知被收集而不实际发送。`wbcore/plugins/agent_tools.py` 提供工具清单（= 能力注册表）、调用与确认：用户插件 write 目前没有撤销钩子，Agent 调用时逐次确认；可撤销的 Agent write 在总开关开启时直接执行、关闭时逐次确认，`ask=`、高风险或撤销不了的操作始终确认；跨插件 write 返回 403 `cross_write`，由 Agent 或联动规则承接；`read_only` 的包永远只读，执行时重查并审计。详见 [`docs/PLUGIN_DEV.md`](PLUGIN_DEV.md) §6、§7、§10。
 - **草稿权限与 ready 条件（当前实现）**：文件 API 以 Bearer 认证、路径/任务状态/限额检查保护草稿；文件写入/删除、试跑、`ready` 与 Agent ZIP 上传由服务端绑定活动或获批任务所属 Agent，插件页上传的草稿不对 Agent 开放写删。代码草稿只有在声明 `provides` / `calendar` / `schedule` 时才要求最近修改后试跑成功；无需执行入口的配置/页面草稿通过静态校验即可 `ready`。这些是工作流权限与静态验证，不是 OS 级安全沙箱。
 - **插件类别与集成**：目标类别包含配置页面、交互页面、Python 后端和外部集成；widget 是页面形式，事件自动化是后端触发形式。当前有 `settings`、首页 `cards`、JSON/RSS/CSV `source`、页面插件和 Python 能力 / 日程来源 / cron。`source` 不是通用事件总线。外部 provider 输入稳定化为领域事件是已确认方向；2026-11-28 起有内核事件总线（`wbcore/plugins/events.py`，至多一次、内存队列、重启不补发，见「事件总线与联动」），用户插件 2026-11-29 起能用 manifest `emits` 声明并 `ctx.emit` / `WB.emit` 发事件；outbox/重试只在可靠交付和事务边界明确时评估。schema、配置优先级、生效时序、调度语义和数据迁移并发契约保持未决。
-- **第一方插件包**：`mail/files/notes/mindmap` 在 `packs/`，由 `wbcore/plugins/packs.py` 挂载；随仓审阅，代码在主进程执行，与用户 `plugins/` 来源/信任不同。各包可按实例独立启停；内核不依赖任何包，包缺失时对应入口和接口不出现。
-- **配置/迁移/容器**：实例配置 `workbench.json` 位于运行态；可选的 `packs/legacy_instance.json` 标记用于首次生成兼容实例配置（开源版不带），已有有效配置不应被覆盖，通用新实例不启用任何可选包。`WB_STATE_DIR` 将运行态根移出镜像；宿主机卷保存用户 `plugins/`、`plugins_draft/`、`data/` 下的设置/数据/版本/回收站。第一方 `packs/` 随镜像。预检只读；迁移需备份并整体复制运行态，见 [`CONTAINER.md`](CONTAINER.md)。
+- **第一方插件包**：`mail/files/notes/mindmap` 在 `packs/`，由 `wbcore/plugins/packs.py` 挂载；随仓审阅，代码在主进程执行，与用户 `plugins/` 来源/信任不同。各包可按实例独立启停；内核不依赖任何包，包缺失时对应入口和接口不出现。部署方自己的整包功能可以做成**扩展包**（2026-12-04，装在状态目录 `packs_ext/`，同一套 `register(r)`、同进程，见下「扩展包」）。
+- **配置/迁移/容器**：实例配置 `workbench.json` 位于运行态；可选的 `packs/legacy_instance.json`（也可以随扩展包放在 `packs_ext/legacy_instance.json`）标记用于首次生成兼容实例配置（开源版不带），已有有效配置不应被覆盖，通用新实例不启用任何可选包。`WB_STATE_DIR` 将运行态根移出镜像；宿主机卷保存用户 `plugins/`、`plugins_draft/`、`data/` 下的设置/数据/版本/回收站，以及扩展包代码 `packs_ext/`（2026-12-04）。第一方 `packs/` 随镜像。预检只读；迁移需备份并整体复制运行态，见 [`CONTAINER.md`](CONTAINER.md)。
 - **测试**：用户插件、草稿/Agent 权限、source/page/生命周期分别覆盖于 `tests/test_plugins.py`、`tests/test_plugin_draft.py`、`tests/test_plugin_ext.py`；插件 API v2 互通（权限、令牌、子进程、规则失效）在 `tests/test_plugin_v2.py`，示例插件端到端在 `tests/test_plugin_example.py`；第一方包覆盖于 `tests/test_packs.py`。这些测试证明相应功能路径，不证明 OS 隔离或同源页面沙箱。
 
 ### Agent 草稿工作流（当前已实现；不是通用多 Agent 编排）
@@ -81,7 +83,9 @@ Agent 可查看能力、提出插件提案、等待用户批准、在草稿目�
 | `dispatch/` | 原版工单池脚本、`agent_listen.py`（SSE 旧连法） |
 | `docs/PLUGIN_DEV.md` | 插件开发指南（唯一的插件文档）：第一方包挂载点、用户插件格式、能力 / 事件 / 日程 / 交给 Agent、设计决定与真实边界（§0.3） |
 | `packs/` | 内置插件包（可信代码，随仓库发布）：`mail` 邮箱、`files` 文件快传、`notes` 随手记、`mindmap` 思维导图；每个包由 `manifest.json` 和 `pack.py` 的 `register(r)` 注册，可有自己的 `core.py`/`views.py`/静态资源；`mindmap` 页面、Agent 编排和静态资源只在本包启用时挂载，数据服务保留在 `wbcore/mindmap.py`。可选的 `packs/legacy_instance.json`（开源版不带）是老部署第一次升级时生成 `workbench.json` 的样板 |
-| `wbcore/plugins/packs.py` | 内置插件包挂载点：加载 `packs/`、登记、启用状态（`data/plugins_state.json` 的 `packs`，没记录时看 `workbench.json` 的 `packs`；mindmap 仅对声明且存在的旧数据标记做兼容启用，显式停用优先） |
+| `docs/examples/ext-demo/` | 中性示例扩展包（2026-12-04）：`ext_demo/`（一个侧栏页面 + 首页卡片 + 只读接口 + 能力）、共享模块 `ext_demo_common.py`、打包模板 `bundle.json`、打包 / 直接安装脚本 `build.py`（仅标准库）。`.dockerignore` 排除（`docs/*`），测试 `tests/test_packs_ext.py` 用它 |
+| `wbcore/plugins/packs_ext.py` | 扩展包（2026-12-04）：zip 校验、暂存预览、安装 / 升级、热加载或标记要重启、卸载 / 回收站 / 回退 / 彻底删除、插件页列表补充、恢复备份后的加载、审计 `data/packs_ext.log` |
+| `wbcore/plugins/packs.py` | 内置插件包挂载点：加载 `packs/` 和扩展包 `packs_ext/`（追加到 `packs.__path__`，内置优先，2026-12-04）、登记、启用状态（`data/plugins_state.json` 的 `packs`，没记录时看 `workbench.json` 的 `packs`；mindmap 仅对声明且存在的旧数据标记做兼容启用，显式停用优先） |
 | `wbcore/sysconf.py` | 「系统设置」页的后端：读/存工作台自己的配置（名称、城市、外部链接、状态监控、简报），写回 `workbench.json`（`config.instance_update`：只改给到的键、原子写盘、内存立即更新、联动钩子 `on_instance_change`） |
 | `wbcore/plugins/host.py` | 用户插件内核 API v1：manifest、启停、设置、`ctx`、action/run 子进程、超时/自动停用、cron、版本与运行数据 |
 | `wbcore/plugins/child.py` | 用户插件单次调用的 Python 子进程入口及 JSON 行协议；可终止但非安全沙箱 |
@@ -100,7 +104,7 @@ Agent 可查看能力、提出插件提案、等待用户批准、在草稿目�
 | `update.sh` | 部署机一键升级（拉取→语法检查→重启→/login 200 检查，失败回退） |
 | `lunar_python/` | 第三方农历+黄历（6tail，MIT）；`lunar_ymd()` / `lunar_to_solar()` 统一走它（原 lunardate.py 已删） |
 
-运行时数据（都 gitignore）：`auth.json`、`sessions.json`、`agent_tokens.json`、`public_url.txt`、`navidrome.json`、`chat/`（history、uploads、groups.json、agents.json、agent_tasks.json、seq/）、`daily_bg.json`、`work_records.json`、`work_records.lock`、`todos.json`、`todos.lock`、`cache/`、`workbench.json`（实例配置）、`data/`（`plugins_state.json` 插件启用状态、`packs_settings.json` 内置插件参数、`plugins/<id>/` 用户插件设置/数据/日志、草稿任务与试跑数据、Agent 审计、版本记录及 `plugin_draft_archive/` 回收草稿）、`qweather_key`/`qweather_host`。设置 `WB_STATE_DIR` 后，相关运行态统一位于状态根；容器详见 `docs/CONTAINER.md`。
+运行时数据（都 gitignore）：`auth.json`、`sessions.json`、`agent_tokens.json`、`public_url.txt`、`navidrome.json`、`chat/`（history、uploads、groups.json、agents.json、agent_tasks.json、seq/）、`daily_bg.json`、`work_records.json`、`work_records.lock`、`todos.json`、`todos.lock`、`cache/`、`workbench.json`（实例配置）、`data/`（`plugins_state.json` 插件启用状态、`packs_settings.json` 内置插件参数、`plugins/<id>/` 用户插件设置/数据/日志、草稿任务与试跑数据、Agent 审计、版本记录及 `plugin_draft_archive/` 回收草稿）、`qweather_key`/`qweather_host`、`packs_ext/`（扩展包代码，2026-12-04）、`data/packs_ext_trash/` `data/packs_ext_tmp/` `data/packs_ext.log`（扩展包回收站、上传暂存、审计）。设置 `WB_STATE_DIR` 后，相关运行态统一位于状态根；容器详见 `docs/CONTAINER.md`。
 
 ### 字段叫法对照（审计修复 G/R5，2026-12-02）
 
@@ -111,6 +115,8 @@ Agent 可查看能力、提出插件提案、等待用户批准、在草稿目�
 ## 3. 接口
 
 浏览器侧（会话 Cookie；JSON POST 需 `X-WB: 1`；`/api/chat/*` 的 POST 调用 `util.same_origin`，`/api/chat/card` 还要求 `X-WB: 1`）：
+
+**扩展包（2026-12-04 新增，只增）**：`POST /api/plugin-admin/ext/stage`（请求体 = zip 原始字节，≤16MB，`Content-Type: application/zip`）→ 校验 + 预览 `{token, bundle, packs:[{id, action: install|upgrade, current_version…}], shared, files, restart_expected, trust_note}`；`POST /api/plugin-admin/ext/install {token, ack: true}` → `{ok, msg, loaded, errors, restart, restart_ids, trash, plugins, trash}`（没 `ack: true` 400 `need_ack`）；`POST /api/plugin-admin/ext/cancel {token}`；`GET /api/plugin-admin/ext/status`（要 `X-WB`）。POST 都是登录 + `X-WB` + 同源；卸载 / 回退 / 彻底删除走原来的 `/api/plugin-admin/uninstall|restore|purge`（回收站项 `name` 以 `ext:` 开头），这三条也加了同源校验。`/api/plugin-admin/list` 的包行多 `ext`、`bundle`、`restart`（只增）。Agent：`/api/agent/plugin/upload` 收到扩展包 403 `ext_user_only`，`/api/agent/plugin/ext*`、`/api/agent/packs-ext*` 403。字段全文见 `docs/PLUGIN_DEV.md` §21.6。
 
 **首页布局（2026-11-30 新增，只增）**：`GET /api/home/layout`（登录 + `X-WB: 1`）→ `{ok, saved, cards:[{id, title, region: grid|kpi|plugins|main, region_name, kind: core|pack|plugin, src, on, default_on}]（按区域、区域里按生效顺序）, regions:[{id, name}]}`；`POST /api/home/layout`（登录 + `X-WB` + 同源，请求体 ≤16KB）：`{visible: {id: bool}}`（只改给到的）和 / 或 `{order: [id…]}`（可以只给一个区域的，没给的保持原来的相对位置）、`{reset: true}`（恢复默认）、`{migrate: true, order: [id…]}`（旧 localStorage 排序搬上来；服务器已有 order 就不动，回 `migrated: false`）→ 同 GET（迁移另带 `migrated`）。id 不在目录里（没登记、包停用、插件删了）/ 类型不对 / 重复 → 400；改完一张都不显示 → 400 `code: need_one`「至少留一张卡片」；未登录 401；缺 `X-WB` / 跨站 403；超大 413。`GET /api/home/cards?ids=` 多认包的小卡 id（`pack:<包>:<key>`，隐藏的不给），每张多一个可选 `msg`。见「首页布局」。
 
@@ -169,6 +175,39 @@ Agent 侧（`Authorization: Bearer <agent_tokens.json 里的令牌>`，带 `X-Ag
 - 启动自检（`config.state_dir_problems`，`wbcore/config.py` 导入时执行）：状态目录建不了/不可写、已有 `auth.json` 读不了 → stderr 打印路径、进程 uid/gid 和 `chown -R 10001:10001 state/` 提示后以退出码 78 退出；已有子目录或令牌/会话/实例配置文件不可写只打印警告。`auth._load_auth` 遇到「文件在但读不了」不再悄悄重置成默认口令，而是退出并给出同样提示。
 - 容器：`Dockerfile` 以 `USER 10001:10001` 运行（数字 uid/gid，不加 RUN），`HOME=/data`；已有部署第一次升级前在宿主机执行一次 `chown -R 10001:10001 state/`，见 `docs/CONTAINER.md`。`.dockerignore` 保留全部 `docs/PLUGIN_*.md`。
 - 测试：所有会导入 `app`/`wbcore` 的 `tests/test_*.py` 在文件开头、导入之前把 `WB_STATE_DIR` 设成临时目录（进程退出时删掉），不再往仓库根目录写 `auth.json`、`chat/` 等；`test_state_paths` 里「不设 WB_STATE_DIR 落在代码根目录」那条改在临时代码副本里验证。
+
+## 扩展包（2026-12-04）
+
+只适合某个部署自己用的整包功能（行业专用页面、对接内部系统等）不必进公开仓库和镜像：做成可上传安装的「扩展包」，**公开版镜像 + 装上扩展包 + 备份恢复 = 部署方自己的完整版**。写法、zip 格式、校验、接口全文见 `docs/PLUGIN_DEV.md` §21，这里写现状和运维。中性示例在 `docs/examples/ext-demo/`（一个页面 + 一张首页卡片 + 只读接口 + 能力 + 共享模块，附打包脚本）。
+
+- **加载**：`wbcore/plugins/packs.py` 启动时扫 `packs/`，再把 `<状态根>/packs_ext`（`WB_PACKS_EXT` 可改，开发 / 测试用）追加到 `packs` 包的 `__path__` 末尾并扫它，一起按 `order` 登记。扩展包里 `from packs.<共享模块> import …`、`packs.<包 id>.core` 和内置包写法一样。内置优先：id 冲突时扩展包那份不加载、安装时拒绝。`packs/` 里只剩 `__pycache__` 的空目录不算包（老部署 `git pull` 删掉某个包后会留下）。利弊见 `PLUGIN_DEV.md` §21.2。
+- **装**：插件页顶部「安装扩展包」→ 3D 弹窗（`WBPop`，手机是同一个弹窗，不跳页）选 zip →「上传并检查」（校验见 §21.5）→ 预览（扩展包名、版本、每个包新装 / 升级、共享文件、文件清单、红框「完整权限」警示）→ 勾「我知道这是完整权限的代码」才能点「安装」→ 结果「不用重启」或「重启服务后生效」→ 关弹窗后插件列表和侧栏 / 底栏就地刷新。静态文件 `static/packs-ext.js|css`（`?v=` 在 `views_pages.PACKS_EXT_VER`）。
+- **热加载 / 重启**：这个进程里没导入过的包当场加载（第一次装），不用重启；已导入过且代码变了（升级、回退到别的版本）或共享模块变了 → 新代码放好、旧代码继续跑，卡片标「重启服务后生效」，重启生效。原因：Python 里替换已导入模块没法做干净。
+- **升级 / 卸载 / 回退**：同 id 再装 = 升级，旧版进 `data/packs_ext_trash/<时间>-<扩展包名>-upgrade/`，回收站里「回退到这一版」（现在的版本同样先进回收站）；卸载 = 先停用、代码进回收站、数据 / 设置 / 启用状态原地保留（和内置包、用户插件删除规则一致），回收站「恢复」装回来；回收站最多 20 项。
+- **安全**：只有登录用户在页面上操作（`X-WB` + 同源，`/api/plugin-admin/uninstall|restore|purge` 也补了同源校验）；Agent 不能装（403 `ext_user_only`，见「接口」）；不执行任何上传的代码直到用户勾选确认后安装；审计 `data/packs_ext.log`。Agent 操作记录（`wbcore/journal.py`）只管 Agent / 联动的可撤销写操作，不适用。
+- **数据兼容**：扩展包的启用状态、设置、数据和内置包同一套键（`data/plugins_state.json` 的 `packs`、`data/packs_settings.json`、包自己的数据文件）；所以一个包从内置挪成扩展包、或者先有数据后装扩展包，装上后原启用状态、设置、数据直接生效。没装扩展包时内核正常运行，相关菜单 / 卡片 / 简报段 / 接口不出现（接口 404），不报错。
+- **老部署样板**：`legacy_instance.json` 可以作为共享文件随扩展包走，内核 `config.legacy_seed_paths()` 依次找 `packs/legacy_instance.json` 和 `<扩展包目录>/legacy_instance.json`，都没有就是通用版。只在没有 `workbench.json` 的第一次启动用一次。预检（`wbcore/preflight.py`）同样两处都找。
+- **备份**：`packs_ext/` 归「插件」类；扩展包回收站和上传暂存永远不收。恢复后没加载过的扩展包当场加载、加载过且变了的提示重启；恢复没有 `packs_ext/` 的旧备份时保留本机扩展包。扩展包声明的数据路径在备份里带着扩展包时，新机器上没装扩展包也能恢复。
+- **测试**：`tests/test_packs_ext.py`（用示例扩展包：加载与内置优先、zip 校验各项、安装 / 热加载 / 升级要重启 / 卸载 / 回收站 / 回退 / 彻底删除、坏包只标自己、Agent 被拒、备份含 `packs_ext/` 与恢复、`build.py`、`.dockerignore`、页面上传全流程和权限、浏览器桌面 / 手机）；`tests/__init__.py` 提供 `ext_demo_zip()` / `install_ext_demo()`，不会自动给每个测试进程装扩展包。
+
+### 从内置包迁到扩展包（部署方把自己的包移出 `packs/` 时）
+
+如果你在自己的分支里把某些包放在 `packs/`，想改用公开镜像 + 扩展包：
+
+1. 先备份（系统设置 →「备份与恢复」→ 立即备份，勾上密钥）。
+2. 把这些包（连同它们共用的模块）按 `docs/examples/ext-demo/` 的结构放进一个目录、写好 `bundle.json`，用 `build.py` 打成 zip。包 id、数据文件路径保持不变，import 不用改。
+3. 二选一：
+   - **页面上传**：换成不含这些包的新镜像 / 代码，启动后这些功能暂时不显示（不报错），插件页「安装扩展包」上传 zip → 勾确认 → 安装，不用重启，原来的启用状态、设置、数据马上生效。中间会有一小段时间看不到这些功能。
+   - **命令行（不停顿）**：换镜像之前先装进状态目录：
+     ```bash
+     # 容器部署（compose 把 ./state 挂到 /data）
+     python3 <你的目录>/build.py --install /path/to/state/packs_ext
+     sudo chown -R 10001:10001 /path/to/state/packs_ext
+     # 裸机部署（没设 WB_STATE_DIR，状态根 = 代码目录）：装在代码目录下的 packs_ext/（已 gitignore）
+     python3 <你的目录>/build.py --install <代码目录>/packs_ext
+     ```
+     旧版本的 `packs/` 里也有这些包，内置优先，扩展包那份先不加载；换镜像 / `git pull` 重启后从扩展包加载。也可以把 zip 解压进去：`unzip -o <名>-<版本>.zip -d state/packs_ext -x bundle.json`（这样没有 `_bundles/` 安装记录，插件页显示「来自扩展包 手动放入」，功能一样）。
+4. **核对**：`python3 wbcore/preflight.py --strict`（容器里 `docker exec <容器> python3 wbcore/preflight.py --strict`）不再报「启用了当前发行版不存在的内置包」；`GET /api/plugin-admin/ext/status` 的 `loaded` 有这些包；对应页面、接口正常。没装就换代码的话，严格预检会阻止裸机 `update.sh` 升级（`workbench.json` 里启用了缺失的包），容器部署则启动后这些功能不显示、插件页上传扩展包即可补上。
 
 ## 首页布局（2026-11-30）
 
@@ -686,6 +725,7 @@ Agent 侧（`Authorization: Bearer <agent_tokens.json 里的令牌>`，带 `X-Ag
 - 截图/测速：复制一份到临时目录，换端口、临时口令，用 playwright + chromium 跑，跑完删副本（副本可能含真实密钥）。
 - 兼容 py3.9：f-string 表达式里不要用反斜杠。
 - 安全：不打印令牌；不读 `/proc/*/environ`；只读数据源只发 GET。
+- 扩展包（2026-12-04）：镜像不含 `packs_ext/`（`.dockerignore` 排除，装在状态目录）。严格预检（`wbcore/preflight.py --strict`）把 `packs_ext/` 里的包也算「有这个包」；`workbench.json` 或 `plugins_state.json` 引用的包两边都没有时阻止部署，提示先装扩展包（用户在插件页卸载过的扩展包不算）。把自己的包从 `packs/` 挪成扩展包的步骤见「扩展包」→「从内置包迁到扩展包」。
 - 容器化：`Dockerfile` 使用 Python 3.10 slim 基础镜像，以普通用户 uid/gid 10001 运行（`USER 10001:10001`，已有部署第一次升级前在宿主机执行一次 `chown -R 10001:10001 state/`），应用继续兼容 Python 3.9，不安装第三方依赖；`compose.yaml` 将宿主机 `./state/` 挂到 `/data`，通过可选 `WB_STATE_DIR` 集中保存运行态，未设置时仍落在代码根目录以兼容既有裸机部署。用户自定义插件代码/草稿在 `WB_STATE_DIR/plugins/`、`WB_STATE_DIR/plugins_draft/`，插件启用状态、配置/数据、版本历史、回收站及草稿状态在 `WB_STATE_DIR/data/`；迁移旧实例时须复制旧 `plugins/`、`plugins_draft/` 和整个 `data/`。第一方 `packs/` 始终从代码目录加载，不放进状态挂载。现有工作台 API 路由不变；第三方 URL/密钥只保存在 `state/` 或宿主机私有 `.env`，后者仅由 Compose 在运行时加载，绝不作为构建参数。Compose 默认仅绑定宿主机回环地址；详见 `docs/CONTAINER.md`。可按 `linux/arm64`、`linux/amd64` 分别导出 Docker 归档，不推送镜像仓库，也不通过构建配置启动或部署工作台。
 
 ## 9. 改动记录
@@ -714,6 +754,12 @@ Agent 侧（`Authorization: Bearer <agent_tokens.json 里的令牌>`，带 `X-Ag
 
 2026-12-04 Agent 聊天消息操作卡片（分支 `feat-chat-menu`，用户反馈「不是右键菜单的款式啊 是一个图标啊 我想和你一样这样的款式」）：只改 `chat.html` 前端，后端 / 接口没动。去掉悬停圆形「回复」按钮 `.rp` 和旧长按小菜单样式；桌面点气泡 / 右键、手机长按 500ms 弹贴在气泡旁的毛玻璃小卡片「复制 / 回复」（亮 / 暗两套半透明 + blur 18px，出屏翻转夹紧，键盘可用），复制带 toast 和 execCommand 兜底，管理记录模式不弹；原有点击（图片放大、链接、文件、卡片按钮、引用块跳转、管理勾选、选字）不受影响。见 6.「聊天页要点」→「消息操作卡片」。`tests/test_chat_reply.py` 浏览器用例改写扩充（后端 7 项不变）。
 
+2026-12-04 测试代码不进镜像（同步私有版）：测试本来就在 `tests/`、`.dockerignore` 已排除 `tests/`；补排除根目录和子目录的 `test_*.py`、`**/*_testkit.py`、截图输出目录 `**/shots*/`、`**/*-shots/` 和覆盖率产物（`.coverage*`、`htmlcov/`）。运行时不依赖这些文件。
+
+2026-12-04 自动备份自选类别：自动备份设置弹窗像「立即备份并下载」一样逐类勾选，存 `data/backup_settings.json` 的 `auto.categories` + 快照 `auto.known`，没有这两个字段时行为和以前完全一样；保存后新登记的常规类别自动包含、`default: False` 的不自动包含；已选类别全没了时本次自动备份失败并提示重新勾选，不悄悄退回全备；卡片摘要「备份 N/M 类」「不备：…」。改 `wbcore/backup.py`、`static/backup.js|css`、`views_pages.BACKUP_VER` 20261204bk5；测试 `tests/test_backup.py` 新增 `BackupAutoCatsTest` 8 项和桌面 / 手机浏览器用例。见「备份与恢复」→「自动备份备哪些」、`PLUGIN_DEV.md` §16。
+
+2026-12-04 扩展包（可上传安装的第一方包）：新增 `wbcore/plugins/packs_ext.py`（校验 / 暂存预览 / 安装升级 / 热加载或待重启 / 卸载回收站回退 / 审计）、`static/packs-ext.js|css`（插件页「安装扩展包」3D 弹窗，`PACKS_EXT_VER` 20261204px1，`views_assets.PWA_FILES` 登记）、中性示例 `docs/examples/ext-demo/`（`ext_demo` 包：侧栏页面 + 首页卡片 + `/api/ext_demo/items` + 能力 `ext_demo.items`；共享模块 `ext_demo_common.py`；`bundle.json` 模板；仅标准库的 `build.py`，可打 zip 或 `--install` 直接装）、`tests/test_packs_ext.py`。改：`wbcore/plugins/packs.py`（`ext_dir()`、`packs.__path__` 追加扩展包目录、内置优先 `EXT_CONFLICTS`、只剩 `__pycache__` 的目录不算包、`load_ext` / `unload_ext`、`list_packs` 多 `ext`）、`drafts.py`（卸载 / 回收站 / 恢复 / 彻底删除认扩展包；扩展包 zip 不走用户插件上传，Agent 403）、`upload.py`（`looks_like_bundle`）、`handler.py`（`/api/plugin-admin/ext/*`、Agent 403、`uninstall|restore|purge` 加同源）、`backup.py`（`packs_ext/` 进插件类、`abs_path` 映射扩展包目录、NEVER 加扩展包回收站 / 暂存、备份里扩展包 manifest 的 `backup` 声明也认、恢复后加载或提示重启、旧备份不移走本机扩展包）、`config.py` / `preflight.py`（老部署样板也在扩展包目录里找；严格预检把 `packs_ext/` 算进「有这个包」，卸载过的扩展包不算缺包，缺包提示先装扩展包）、`webui.PLUGINS_JS`（卡片「扩展包」标记、「来自扩展包…」、「重启服务后生效」、扩展包回收站项「回退到这一版」、装完刷新列表和导航）、`views_pages.plugins_html`；`.dockerignore` 排除 `packs_ext/`、`examples/ext-demo/dist/`。测试：`tests/__init__.py` 提供 `ext_demo_zip()` / `install_ext_demo()`（不自动安装）；`tests/test_backup.py` 的默认内容用例在状态目录放一个示例扩展包，断言 `packs_ext/` 归插件类。文档 `PLUGIN_DEV.md` §21（新）、§0 / §0.2 / §16，本文「扩展包」（含「从内置包迁到扩展包」通用步骤）、接口、运行时数据、备份表，`CONTAINER.md`、`README.md`。
+
 ## 备份与恢复（2026-11-30）
 
 需求原话：「把导图、待办、工作记录、聊天、插件配置打成一个包下载，可以定时自动备份，换机器时上传就恢复」。代码 `wbcore/backup.py`（内核，不是插件包，不能停用），前端 `static/backup.js|css`（`?v=` 在 `views_pages.BACKUP_VER`，现在 `20261130bk3`；`tests/test_backup.py` 里的版本断言同步改），测试 `tests/test_backup.py`。
@@ -731,26 +777,34 @@ Agent 侧（`Authorization: Bearer <agent_tokens.json 里的令牌>`，带 `X-Ag
   | notes 随手记 | `data/notes/`、旧 `notes.json` | ✓ |
   | chat 聊天记录 | `chat/history/`、`chat/uploads/`、`chat/groups.json`、`chat/seq/`、`chat/read/` | ✓ |
   | agents Agent 列表 | `chat/agents.json`、`avatar-*.png|mp4` | ✓ |
-  | plugins 插件 | `plugins/`、`data/plugins/`、`data/plugin_versions/`、`data/plugins_state.json`、`data/packs_settings.json`、`data/cap_grants.json`、`data/rules.json`；第一方包 manifest `backup` 声明的 | ✓ |
+  | plugins 插件 | `plugins/`、`data/plugins/`、`data/plugin_versions/`、`data/plugins_state.json`、`data/packs_settings.json`、`data/cap_grants.json`、`data/rules.json`、`packs_ext/`（扩展包代码，2026-12-04）；第一方包 / 扩展包 manifest `backup` 声明的 | ✓ |
   | settings 设置 | `workbench.json`、`data/nav_pins.json`、`data/home_layout.json`（2026-11-30 首页布局）、`data/player_state.json`、`data/music/sources.json`（去掉密码）、`notify.json`、`qweather_host`、`public_url.txt`、`data/calendar_notify.json`、`data/backup_settings.json` | ✓ |
   | files 快传文件 | `data/files/`（不含 `tmp/`） | 勾选，提示体积 |
   | secrets 密钥和登录信息 | `auth.json`、`agent_tokens.json`、`navidrome.json`、`qweather_key`、`data/music/netease.json`、`data/push_vapid.json`、`data/push.json`、各包登记的密钥文件、用户插件 manifest `backup.secret` 声明的文件 | 勾选，有明确提示 |
 
-  永远不收（`NEVER`）：`sessions.json`、`data/backups/`（备份目录自己）、`plugins_draft/`、`data/plugin_draft_archive/`、`data/plugin_trash/`、`cache/`、`bg_archive/`、`agent-bus/`、`chat/agent_tasks.json`（值班队列在 AQ 内存里）、`chat/typing|stream/`、`chat/quota.json`，以及 `*.lock|*.tmp|*.part|*.log|*.bad-<时间>`、`__pycache__`。符号链接一律不跟、不收。
+  永远不收（`NEVER`）：`sessions.json`、`data/backups/`（备份目录自己）、`plugins_draft/`、`data/plugin_draft_archive/`、`data/plugin_trash/`、`data/packs_ext_trash/`、`data/packs_ext_tmp/`（扩展包回收站和上传暂存，2026-12-04）、`cache/`、`bg_archive/`、`agent-bus/`、`chat/agent_tasks.json`（值班队列在 AQ 内存里）、`chat/typing|stream/`、`chat/quota.json`，以及 `*.lock|*.tmp|*.part|*.log|*.bad-<时间>`、`__pycache__`。符号链接一律不跟、不收。
   字段级密钥：`data/music/sources.json` 里各源类型 `FIELDS` 标了 `secret` 的字段、`data/plugins/<id>/settings.json` 里 manifest `settings` 为 `type: secret` 的字段——不含密钥时去掉这些字段，记进 `sanitized`。
 - **生成**：按类别依次拿该模块的文件锁（共享锁：`data/mindmap.lock`、`todos.lock`、`work_records.lock`、`notes.lock` / `data/notes/cats.lock`、`chat/history.lock`；等 20 秒拿不到就报「正在写入」），把文件逐个复制到 `data/backups/.work-*/`（同时算 sha256），放锁后流式写 zip（1MB 块），写完 manifest → fsync → `.part` 改名 → 0600。生成前估算大小：超过上限（`data/backup_settings.json` 的 `max_mb`，默认 2048，50–20480）413；磁盘剩余减去这次大小 < 512MB 时 507。同一时间只做一件事（备份 / 校验 / 恢复，`backup._lock`），忙时 409。
 - **校验**（上传完和「从历史恢复」都先做）：是 zip、有 manifest 且 format / version 对（version 比本版大 → 「来自更新版本，请先升级」）；每个条目：只允许 `manifest.json` 和 `files/…`，无绝对路径 / `..` / 空段 / 反斜杠 / 盘符 / 控制字符、不是符号链接或特殊文件、不重复、在清单里且大小一致、不是加密 zip；解压后总大小 ≤ 上限；单条 >4MB 且压缩比 >200 当炸弹；再逐条流式算 sha256（最多读到声明大小 +1，读多了也当炸弹）。路径不在登记表的跳过（预览里显示「有 N 个文件这个版本不认识」），`sessions.json` 之类永远不写。
 - **恢复**：预览（每类条目数 / 大小、备份时间、版本）→ 勾选类别（密钥默认不勾）→ 二次确认（列出每类「现在 N 个文件 → 备份里 M 个文件」，要勾「我知道这些内容会被覆盖」）→ 后台任务：①先做一个 `pre-restore` 备份（全部类别 + 密钥；要恢复快传才带快传）；②把选中类别解到 `data/backups/.restore-*/new/`（再验 sha256）；③要恢复插件就先注销所有已启用用户插件；④逐类拿排他锁，把当前属于这一类的文件逐个 `rename` 到 `old/`、新文件 `rename` 进来（0600），任一步失败按日志倒序撤销这一类并报错（已恢复的类别保留，提示里写明）；⑤让缓存失效：导图 `_summary_cache` 清空并触发旧 `mindmap.json` 迁移、`CHAT_AGENTS` 重读并补令牌、`auth.AUTH` 原地更新、`workbench.json` 重读进 `INSTANCE` 并跑 `on_instance_change` 钩子、包启用缓存清掉、用户插件重新扫描并按恢复后的 `plugins_state.json` 加载、随手记缓存、`util.read_json_cached` 缓存。一般不用重启；某步重载失败时结果里 `restart: true`，页面提示「需要重启服务后才完全生效」。整类替换：本机有、备份里没有的文件也被移走（在 pre-restore 备份里）。写入路径用 `realpath` 再确认在状态根（或 CHAT_DIR）里、目标不是符号链接。
 - **包里没有密钥时**：密钥类不动；字段级密钥（音乐源密码、插件 secret 设置）用备份里的非密钥字段 + 本机当前的密钥字段合并；用户插件 `backup.secret` 声明的文件按密钥类处理（恢复插件类时不会被移走）。只恢复部分类别时，没勾「密钥和登录信息」也按这条处理。恢复密钥类会把登录口令换成备份时的口令（当前会话不受影响）。
 - **旧版本备份**：`version` ≤ 当前都认；路径按当前登记表分类，所以旧布局（只有 `data/mindmap.json`）恢复后照常由 `mindmap._lock()` 迁移成 `mindmaps/main.json`（旧文件改名 `.migrated`）。
-- **定时自动备份**：`data/backup_settings.json` `{"auto": {enabled, freq: daily|weekly, time: "HH:MM", weekday: 0–6（周一=0）, keep: 1–60, include_files, include_secrets, push_on_fail}, "max_mb", "armed_at"}`，默认开启、每天 03:30（服务器本地时区）、保留 7 份。`app.py` 启动 `backup.start()`：线程每 30 秒 `tick()`，算「最近一个不晚于现在的计划时刻」，比 `data/backups/state.json` 的 `last_slot` 新且不早于 `armed_at` 就跑一次——停机错过几次也只补最近那一次；第一次见到计划（或改了计划）时记 `armed_at`，之前的时刻不算错过（部署后不会立刻补跑）。失败（含磁盘不够、超上限）记 `last_error` 显示在卡片上，`push_on_fail` 时 `webpush.send("自动备份失败", …)`；失败的那个时刻不反复重试。保留：`auto` 只留 `keep` 份、`pre-restore` 只留 5 份，手动 / Agent 的不自动删。进程启动时清掉上次没做完的 `.part`、`.work-*`、`.restore-*` 和超过一天的上传片段。
+- **定时自动备份**：`data/backup_settings.json` `{"auto": {enabled, freq: daily|weekly, time: "HH:MM", weekday: 0–6（周一=0）, keep: 1–60, include_files, include_secrets, push_on_fail, categories?, known?}, "max_mb", "armed_at"}`（`categories` / `known` 见下「自动备份备哪些」），默认开启、每天 03:30（服务器本地时区）、保留 7 份。`app.py` 启动 `backup.start()`：线程每 30 秒 `tick()`，算「最近一个不晚于现在的计划时刻」，比 `data/backups/state.json` 的 `last_slot` 新且不早于 `armed_at` 就跑一次——停机错过几次也只补最近那一次；第一次见到计划（或改了计划）时记 `armed_at`，之前的时刻不算错过（部署后不会立刻补跑）。失败（含磁盘不够、超上限）记 `last_error` 显示在卡片上，`push_on_fail` 时 `webpush.send("自动备份失败", …)`；失败的那个时刻不反复重试。保留：`auto` 只留 `keep` 份、`pre-restore` 只留 5 份，手动 / Agent 的不自动删。进程启动时清掉上次没做完的 `.part`、`.work-*`、`.restore-*` 和超过一天的上传片段。
+- **自动备份备哪些（2026-12-04，用户原话「自动备份的时候那些重要的东西我自行决定备份哪些」）**：「自动备份 · 设置」弹窗和「立即备份并下载」一样逐类列出（思维导图、待办与日历、倒计时、工作记录、随手记、聊天记录、Agent 列表、插件、设置，每类带说明和当前大小），快传文件、密钥和登录信息两项放在虚线下面、保持原来的警示样式（密钥红字，勾上才显示「每份自动备份里都有你的口令和令牌」的提醒）。保存时发 `auto.categories:[id…]`，不再单独发两个勾。
+  - **存法**：`auto.categories` = 用户勾的类别 id（按登记顺序、去重）；`auto.known` = 保存那一刻 `backup.category_ids()`（登记表里所有类别，含第一方包 / 插件声明之后——包声明只往已有类别加路径，不新增类别）的快照。有 `categories` 时 `include_files` / `include_secrets` 一律由它算（`"files" in categories` / `"secrets" in categories`），读文件时也按它覆盖，两边不会打架。
+  - **兼容旧设置**：文件里没有 `categories`（老版本写的、或从没改过）= 旧行为：default 类全备 + `include_files` 时快传 + `include_secrets` 时密钥；`tick()` 走和以前一模一样的 `create(include_secrets=…, include_files=…)` 调用。旧客户端只发 `include_files` / `include_secrets` 时：没有 `categories` 照旧改两个勾；有 `categories` 时在已选类别上加 / 去 `files`、`secrets`。`categories: null` = 回到旧行为（删掉 `categories` 和 `known`）。
+  - **校验**：`categories` 必须是字符串列表（≤64 项、每项 ≤64 字），否则 400「categories 要是类别 id 列表」；不在已登记类别里的 id 直接丢弃（大小写不同也算未知）；丢完是空的 400「至少选一项」，文件不改。读文件时同样只认已登记 id，`known` 只收 `[a-z][a-z0-9_]{0,31}` 的字符串。
+  - **以后新增的类别**：`auto_categories()` = 已选的 ∪ 「现在登记了、`default` 不为 False、但不在 `known` 快照里」的类别——也就是保存设置之后新登记的常规类别自动包含（新功能的数据默认受保护，不会因为用户以前勾过一次就永远漏掉）；新登记的 `default: False` 类（像快传那样大的、或密钥那样敏感的）不自动包含，要用户自己勾。用户再保存一次，快照更新，之后按他这次勾的来（没勾的新类别就不再自动加）。手写的设置有 `categories` 没 `known` 时按字面意思，不自动加。某个已选类别以后被撤掉了：读时丢掉；全都没了就本次自动备份失败、记 `last_error`「自动备份没有可备的类别，请在『自动备份 · 设置』里重新勾选」（不悄悄退回全备）。
+  - **卡片摘要**：「自动备份：每天 03:30 · 保留 7 份 · 备份 8/11 类 · 含快传文件 · 含密钥」，常规类有没勾的再加一行小字「不备：聊天记录、插件」。数字用 `overview.settings.auto_categories`（后端算好的实际会备的类别，含上面的新类别规则）。
+  - 静态文件 `?v=` 改为 `20261204bk5`（`views_pages.BACKUP_VER`）。类别 id 进属性一律 `W.escAttr`（顺手把「立即备份」「恢复预览」里两处直接拼的 `c.id` 也改了）。
 - **接口**（`handler.do_GET` 在登录检查之后、`do_POST` 在读请求体之前交给 `backup.handle_get/handle_post`）：
-  - `GET /api/backup/overview`（登录 + `X-WB`）→ `{ok, categories:[{id,label,desc,default,secret,big,files,bytes}], settings:{auto,max_mb}, state:{last_ok,last_error,last_restore,next}, backups:[{name,size,created,created_ms,trigger,trigger_label,include_secrets,include_files,app,categories,ok}], job, dir, limits:{max_mb,chunk,disk_free,keep_min,keep_max}}`；`GET /api/backup/status`（登录 + `X-WB`）→ `{ok, job:{id,kind,label,state:running|done|error,msg,result?,code?}}`。
+  - `GET /api/backup/overview`（登录 + `X-WB`）→ `{ok, categories:[{id,label,desc,default,secret,big,files,bytes}], settings:{auto,max_mb,auto_categories}（`auto_categories`：自动备份实际会备的类别 id，2026-12-04）, state:{last_ok,last_error,last_restore,next}, backups:[{name,size,created,created_ms,trigger,trigger_label,include_secrets,include_files,app,categories,ok}], job, dir, limits:{max_mb,chunk,disk_free,keep_min,keep_max}}`；`GET /api/backup/status`（登录 + `X-WB`）→ `{ok, job:{id,kind,label,state:running|done|error,msg,result?,code?}}`。
   - `GET /api/backup/download?name=wb-backup-…zip`（登录即可，浏览器直接下载；名字必须匹配 `NAME_RE`，否则 404）。
-  - POST（登录 + `X-WB` + 同源 Origin / Sec-Fetch-Site，否则 401/403）：`/api/backup/create {categories?, include_secrets?, include_files?}` → 202 `{job}`；`/api/backup/delete {name}`；`/api/backup/settings {auto:{…}, max_mb?}`（不合格 400，0600）；`/api/backup/upload/init {name, size}` → `{uid, chunk}`（超上限 413、磁盘不够 507；同时只留一个上传）；`/api/backup/upload/chunk?uid=&offset=`（原始字节，单块 ≤16MB，位置不对 409 带 `received`；最后一块收完自动开始校验，返回 `job`）；`/api/backup/upload/cancel {uid}`；`/api/backup/inspect {name}`（从历史校验）→ 202；`/api/backup/restore {source:{upload: uid}|{name}, categories:[…], confirm: true}`（没 `confirm: true` 400）→ 202。上传暂存 `data/backups/.incoming/`，恢复完删掉。
-- **Agent 能力**（`_caps.CORE`，包加载前登记）：`backup.list`（read：备份历史 + 自动备份计划）；`backup.create`（write，没有撤销钩子：Agent 每次调都进待确认队列，用户在弹窗里「允许这一次」才生成；只生成不含密钥的备份，可选 `include_files`，trigger=`agent`）。恢复不开放给 Agent，也没有删除能力。
+  - POST（登录 + `X-WB` + 同源 Origin / Sec-Fetch-Site，否则 401/403）：`/api/backup/create {categories?, include_secrets?, include_files?}` → 202 `{job}`；`/api/backup/delete {name}`；`/api/backup/settings {auto:{…, categories?: [id…] | null}, max_mb?}`（不合格 400，0600；`categories` 未知 id 丢弃、丢完为空 400「至少选一项」、`null` 回到旧行为，见「自动备份备哪些」）；`/api/backup/upload/init {name, size}` → `{uid, chunk}`（超上限 413、磁盘不够 507；同时只留一个上传）；`/api/backup/upload/chunk?uid=&offset=`（原始字节，单块 ≤16MB，位置不对 409 带 `received`；最后一块收完自动开始校验，返回 `job`）；`/api/backup/upload/cancel {uid}`；`/api/backup/inspect {name}`（从历史校验）→ 202；`/api/backup/restore {source:{upload: uid}|{name}, categories:[…], confirm: true}`（没 `confirm: true` 400）→ 202。上传暂存 `data/backups/.incoming/`，恢复完删掉。
+- **Agent 能力**（`_caps.CORE`，包加载前登记）：`backup.list`（read：备份历史 + 自动备份计划，2026-12-04 起多 `auto_categories`）；`backup.create`（write，没有撤销钩子：Agent 每次调都进待确认队列，用户在弹窗里「允许这一次」才生成；只生成不含密钥的备份，可选 `include_files`，trigger=`agent`）。恢复不开放给 Agent，也没有删除能力。
 - **安全**：所有写接口登录 + `X-WB` + 同源；下载要登录；备份 / 上传 / 设置 / 状态文件 0600，目录 0700；日志不打印文件内容和密钥；含密钥的备份在历史里标红「含密钥」。注意：pre-restore 备份总是含密钥（为了能完整撤回），它和其他备份一样只有登录后能下载。
-- **测试**：`tests/test_backup.py`（30 项）：默认内容与排除（会话、密钥文件、字段级密钥、锁 / 日志 / 缓存、快传、备份目录、符号链接）、manifest sha256 / 大小、含密钥和快传选项、大小上限 413 / 磁盘 507、HTTP 列表 / 下载 / 删除 / 后台生成；sha256 篡改、zip slip / 绝对路径 / 反斜杠 / 盘符 / 不在清单 / 符号链接 / 没 manifest / 不是 zip / 新版本 / 格式不对、炸弹（压缩比、总大小、读超声明大小）、不认识和永不写的路径被跳过；部分恢复、整类替换、恢复前自动备份（含改动后状态和密钥）、恢复后导图 / 待办 / 聊天经 HTTP 可读、没密钥时保留当前密钥（含字段级和插件声明的密钥文件）、含密钥时 `AUTH` 重载、旧 `mindmap.json` 迁移、插件恢复后不重启即启用、Agent 名单重载、中途失败整类撤销；定时（每天、每周时刻、补跑只一次、保留份数、关闭不跑、失败记录 + 推送且不反复重试、设置校验）；权限 401/403（未登录、缺 X-WB、跨站 Origin、Sec-Fetch-Site）、分块上传（错位 409、两块、预览、恢复、上传用后删除）、坏包上传校验失败且不能恢复、从历史校验、Agent 能力（list 可读、create 未授权 403 / 授权后 200、无 restore、包调用 403）、设置页卡片和 `?v=`；浏览器（桌面 1280 + 手机 390）：立即备份并下载（勾密钥出警告）、上传刚下载的包 → 预览 → 二次确认（不勾确认框按钮禁用）→ 恢复成功且数据回到备份时、自动备份设置弹窗，截图 `/tmp/bk-{desktop,mobile}-{create,card,preview,confirm,done,auto}.png`。
+- **测试**：`tests/test_backup.py`（38 项，2026-12-04 加自动备份自选类别 8 项，见下）：默认内容与排除（会话、密钥文件、字段级密钥、锁 / 日志 / 缓存、快传、备份目录、符号链接）、manifest sha256 / 大小、含密钥和快传选项、大小上限 413 / 磁盘 507、HTTP 列表 / 下载 / 删除 / 后台生成；sha256 篡改、zip slip / 绝对路径 / 反斜杠 / 盘符 / 不在清单 / 符号链接 / 没 manifest / 不是 zip / 新版本 / 格式不对、炸弹（压缩比、总大小、读超声明大小）、不认识和永不写的路径被跳过；部分恢复、整类替换、恢复前自动备份（含改动后状态和密钥）、恢复后导图 / 待办 / 聊天经 HTTP 可读、没密钥时保留当前密钥（含字段级和插件声明的密钥文件）、含密钥时 `AUTH` 重载、旧 `mindmap.json` 迁移、插件恢复后不重启即启用、Agent 名单重载、中途失败整类撤销；定时（每天、每周时刻、补跑只一次、保留份数、关闭不跑、失败记录 + 推送且不反复重试、设置校验）；权限 401/403（未登录、缺 X-WB、跨站 Origin、Sec-Fetch-Site）、分块上传（错位 409、两块、预览、恢复、上传用后删除）、坏包上传校验失败且不能恢复、从历史校验、Agent 能力（list 可读、create 未授权 403 / 授权后 200、无 restore、包调用 403）、设置页卡片和 `?v=`；浏览器（桌面 1280 + 手机 390）：立即备份并下载（勾密钥出警告）、上传刚下载的包 → 预览 → 二次确认（不勾确认框按钮禁用）→ 恢复成功且数据回到备份时、自动备份设置弹窗，截图 `/tmp/bk-{desktop,mobile}-{create,card,preview,confirm,done,auto}.png`。
 - **改动记录**：2026-11-30 新增（分支 `backup-restore`）：`wbcore/backup.py`、`static/backup.js|css`、`tests/test_backup.py`；`wbcore/__init__.py` 导入 backup（登记能力）、`app.py` 启动定时线程、`handler.py` 两处转发、`views_pages.settings_html` 加卡片、`views_assets.PWA_FILES` 加两个静态文件；文档 CONTAINER.md、PLUGIN_DEV.md §16、`muse-workbench/SKILL.md`「备份」节。旧路由、数据文件都没动。
 - **没做 / 限制**：恢复是逐类、类内逐文件 rename 的「尽量原子」，不是跨类事务（某一类失败只撤销这一类，前面已恢复的类保留，pre-restore 备份可整体撤回）；正在写但不拿锁的模块（倒计时、设置类小文件）靠原子写（`os.replace`）保证单个文件完整；恢复期间 Agent 正在值班的聊天消息可能落在被替换前的文件里（在 pre-restore 备份里）。没做「只下载不存服务器」，每次备份都会在服务器留一份（手动的不自动删，用户在历史里删）。
+- **2026-12-04 自动备份自选类别**：`wbcore/backup.py` 加 `category_ids()`、`auto_categories()`，`settings()` / `save_settings()` 认 `auto.categories` + `auto.known`，`tick()` 有 `categories` 时按 `auto_categories()` 生成、没有时调用方式不变，`overview` 和 `backup.list` 多 `auto_categories`；`static/backup.js` 自动备份弹窗逐类勾选 + 卡片摘要「备份 N/M 类」「不备：…」，`static/backup.css` 摘要样式；`BACKUP_VER` 20261204bk5。测试 `tests/test_backup.py` 新增 `BackupAutoCatsTest`（旧设置兼容且和旧调用生成的类别一致、旧客户端只发两个勾、勾子集只备这些、快传 / 密钥经 categories 走且 categories 优先、未知 id 丢弃 / 格式不对 400 / 文件里的未知 id 读时丢、全不勾 400 且不改文件、新类别策略（保存后新登记的 default 类自动包含、非 default 不包含、再保存后按新快照、类别全没了报错不退回全备）、`backup.list` 带 `auto_categories`、ES5 与转义）和浏览器 `_auto_cats`（桌面 1280 / 手机 390：弹窗列出全部类别且默认勾对、密钥警示、弹窗不出屏不横向溢出、保存后摘要「备份 8/11 类 · 含密钥」「不备：聊天记录、插件」、重开读回、全不勾提示「至少选一项」不关弹窗），截图 `/tmp/bk-{desktop,mobile}-autocats{,-foot,-card}.png`；浏览器用例 tearDown 删掉设置文件，失败也不污染后面的用例。
 - **2026-12-02 修**（用户反馈：撤销了 Agent 建的待办后，首页日历「当天待办」里还在，点进去才提示「不存在」）：撤销成功后弹窗会重取所有已加载的首页小卡，并发出 `wb-data-change` 事件；`calendar-todos.js` 和 `calendar-hub.js` 监听到后重读本月数据。`?v=` 改为 calendar-todos 20261202ct12、calendar-hub 20261202ch3，`AA_VER` 改为 20261202aa2。新增测试 `tests.test_agent_actions.BrowserTest.test_undo_refreshes_calendar_and_cards`，去掉监听后这个用例会失败。

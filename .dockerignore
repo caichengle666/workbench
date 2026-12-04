@@ -51,4 +51,18 @@ muse-workbench/.bak/
 docs/*
 # 容器里的 Agent 要读插件文档（/api/agent/fs/read docs/PLUGIN_*.md、/api/agent/dev-doc）：全部 PLUGIN_*.md 都留在镜像里
 !docs/PLUGIN_*.md
+
+# 测试代码和纯测试材料一律不进镜像；运行时不依赖这些
 tests/
+test_*.py
+**/test_*.py
+**/*_testkit.py
+**/shots*/
+**/*-shots/
+.coverage
+.coverage.*
+htmlcov/
+
+# 扩展包运行态（装到状态目录）和示例扩展包打包输出不进镜像
+packs_ext/
+examples/ext-demo/dist/

@@ -39,7 +39,7 @@ Agent 头像 `avatar-<编号>.png`（及 `.mp4`）先从状态目录 `/data` 读
 
 ## 宿主机持久化数据
 
-Compose 将宿主机仓库旁的 `./state/` 挂到容器 `/data`，`WB_STATE_DIR=/data` 让认证/会话、Agent 令牌、`workbench.json`、密钥、聊天与附件、Agent 状态、插件状态和用户插件、思维导图、随手记、待办、工作记录及缓存等都落在这个目录。自定义插件的已安装代码位于 `/data/plugins/`，启用状态和插件设置/数据位于 `/data/data/`，Agent 编写中的草稿位于 `/data/plugins_draft/`；以上路径都随宿主机 `state/` 持久化。第一方插件包代码则由镜像中的 `/app/packs/` 提供，更新镜像时随源码更新，不放进状态卷。更新或重建镜像不会覆盖 `state/`；不要把它提交到 Git，也不要在没有备份的情况下删除它。
+Compose 将宿主机仓库旁的 `./state/` 挂到容器 `/data`，`WB_STATE_DIR=/data` 让认证/会话、Agent 令牌、`workbench.json`、密钥、聊天与附件、Agent 状态、插件状态和用户插件、思维导图、随手记、待办、工作记录及缓存等都落在这个目录。自定义插件的已安装代码位于 `/data/plugins/`，启用状态和插件设置/数据位于 `/data/data/`，Agent 编写中的草稿位于 `/data/plugins_draft/`；以上路径都随宿主机 `state/` 持久化。第一方插件包代码则由镜像中的 `/app/packs/` 提供，更新镜像时随源码更新，不放进状态卷。在插件页「安装扩展包」装的扩展包（2026-12-04，见 `docs/PLUGIN_DEV.md` §21）不在镜像里，装在 `/data/packs_ext/`，随状态卷持久化、进备份；命令行安装（`build.py --install`）后记得 `chown -R 10001:10001 state/packs_ext`。更新或重建镜像不会覆盖 `state/`；不要把它提交到 Git，也不要在没有备份的情况下删除它。
 
 不设置 `WB_STATE_DIR` 时，程序保持原有行为，继续把运行数据放在代码仓库根目录。容器把代码保留在 `/app`，不会用持久化卷覆盖代码目录。
 

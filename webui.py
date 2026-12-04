@@ -972,14 +972,14 @@ function tyOf(sp){var t=sp&&sp.type;if(Object.prototype.toString.call(t)==="[obj
 function capTags(c){return (c.mode==='write'?'<span class="tag w">会改数据</span>':'')+(c.risk==='high'?'<span class="tag h">高风险</span>':'')+(c.rule_action?'<span class="tag">可当联动动作</span>':'')+(c.agent===false?'<span class="tag">不给 Agent</span>':'')}
 function tm(t){if(!t)return"";var d=new Date(t*1000);return d.toLocaleString()}
 function card(p){
- var cls=p.status==="on"?"on":(p.status==="off"?"off":"bad");
+ var cls=p.status==="on"?"on":(p.status==="off"?"off":(p.status==="restart"?"off":"bad"));
  var on=p.status==="on";
- var btn=on?'<button data-pl="disable" data-id="'+p.id+'">停用</button>'
+ var btn=p.status==="restart"?'':on?'<button data-pl="disable" data-id="'+p.id+'">停用</button>'
    :'<button class="btn" data-pl="enable" data-id="'+p.id+'"'+(p.problems.length?' disabled title="先修好下面的问题"':'')+'>启用</button>';
  // 每个插件都能删（启用中的会先停用再删，见点击处理）；随仓库发布的包删了只是不再加载和显示，回收站可恢复
  if(!p.builtin||p.removable)btn='<button class="pl-del" data-pl="uninstall" data-id="'+esc(p.id)+'" title="'+(on?'会先停用，再删除；回收站里可以恢复':'删除；回收站里可以恢复')+'">删除</button>'+btn;
  var miss=(p.settings||[]).filter(function(s){return s&&s.type==="secret"&&!s.has}).length;
- var h='<div class="widget wb-glass ak-card pl-card" id="pl-'+p.id+'"><div class="widget-h"><h2>'+esc(p.name)+'</h2><span class="pl-st '+cls+'">● '+esc(p.status_text)+'</span>'+(miss?'<span class="pl-miss" title="在下面「设置」里填">缺 '+miss+' 个密钥</span>':'')+btn+'</div><div class="widget-b">';
+ var h='<div class="widget wb-glass ak-card pl-card" id="pl-'+p.id+'"><div class="widget-h"><h2>'+esc(p.name)+(p.ext?'<span class="px-badge" title="扩展包：完整权限的整包功能，装在状态目录 packs_ext/">扩展包</span>':'')+'</h2><span class="pl-st '+cls+'">● '+esc(p.status_text)+'</span>'+(miss?'<span class="pl-miss" title="在下面「设置」里填">缺 '+miss+' 个密钥</span>':'')+btn+'</div><div class="widget-b">';
  // 导航开关（手机底栏 / PC 侧栏）：由 static/nav-pins.js 填进来，和启用/停用放在一起（2026-11-28）
  h+='<div class="np-slot" data-nav-for="'+(p.builtin?'pack:':'plugin:')+esc(p.id)+'"></div>';
  h+='<p class="pl-desc">'+esc(p.desc)+'</p><div class="pl-meta">'+esc(p.id)+' · 版本 '+esc(p.version||'—')+' · '+esc(p.kind)+'插件'+(p.schedule?' · 定时 <code>'+esc(p.schedule)+'</code>':'')+(p.last_run?' · 上次运行 '+esc(tm(p.last_run)):'')+'</div>';
@@ -987,6 +987,8 @@ function card(p){
  else if(p.last_error&&p.status!=="on")h+='<div class="pl-prob" style="padding-left:10px">'+esc(p.last_error)+'</div>';
  else if(p.last_error)h+='<div class="pl-note">最近一次出错：'+esc(p.last_error)+'</div>';
  if(p.stale)h+='<div class="pl-note">插件文件已更新，点「停用」再「启用」才生效</div>';
+ if(p.restart)h+='<div class="px-restart" role="status">新版本已放好（'+esc(p.restart)+'），重启服务后生效；重启前继续用现在的版本。</div>';
+ if(p.ext&&p.bundle)h+='<div class="pl-meta">来自扩展包 '+esc(p.bundle.title||p.bundle.name||'')+(p.bundle.version?' '+esc(p.bundle.version):'')+'</div>';
  if(p.builtin)h+='<div class="pl-meta" style="margin-top:6px">'+(p.provides&&p.provides.length?'提供：'+esc(p.provides.join('、'))+'。':'')+'启用/停用立即生效，不用重启。'+(p.settings&&p.settings.length?'数据源地址和密钥在下面「设置」里改。':'')+'</div>';
  var caps=p.capabilities||[];
  if(caps.length||(on&&p.schedule)){
@@ -1053,8 +1055,9 @@ function dcard(t){
 	return h+'</div></div>'}
 function trashHtml(){if(!trash.length)return'';
  return'<details class="widget wb-glass ak-card pl-card pl-trash"><summary class="widget-h"><h2>回收站（'+trash.length+'）</h2></summary><div class="widget-b">'+trash.map(function(t){
+  if(t.ext)return'<div class="pl-act"><code>'+esc(t.label||t.id)+'</code><span>'+esc((t.kind_text?t.kind_text+' · ':'')+(t.version?'版本 '+t.version+' · ':''))+esc(tm(t.at))+' · 数据留在原处</span><span class="sp"></span><button data-pl="restore" data-n="'+WBC.escAttr(t.name)+'">'+(t.kind==="uninstall"?'恢复':'回退到这一版')+'</button> <button class="pl-del" data-pl="purge" data-n="'+WBC.escAttr(t.name)+'">彻底删除</button></div>';
   return'<div class="pl-act"><code>'+esc(t.label||t.id)+'</code><span>'+esc(t.version?'版本 '+t.version+' · ':'')+'删于 '+esc(tm(t.at))+(t.with_data?' · 数据也在回收站':' · 数据留在原处')+'</span><span class="sp"></span><button data-pl="restore" data-n="'+esc(t.name)+'">恢复</button> <button class="pl-del" data-pl="purge" data-n="'+esc(t.name)+'">彻底删除</button></div>'}).join('')+
-  '<div class="pl-help">恢复后是停用状态，点「启用」才运行。回收站最多留 20 项，再多会清掉最旧的。</div></div></details>'}
+  '<div class="pl-help">恢复后是停用状态，点「启用」才运行。回收站最多留 20 项，再多会清掉最旧的。扩展包的旧版 / 卸载的代码也在这里，回退或恢复已经加载过的扩展包要重启服务后生效。</div></div></details>'}
 function render(){
  var box=$("pl-list");if(!box)return;
  if(ONLY){var one=find(ONLY);box.innerHTML=one?card(one):'<div class="widget wb-glass empty" style="padding:28px;text-align:center"><div class="meta">没有这个插件，可能已经删掉了。<a href="/?mode=plugins">看全部插件 →</a></div></div>';return}
@@ -1065,6 +1068,7 @@ function render(){
 var render0=render;render=function(){render0();try{if(window.wbNavPinsFill)window.wbNavPinsFill()}catch(e){}};
 function load(){get("/api/plugin-admin/list").then(function(r){if(r.ok){list=r.plugins;drafts=r.drafts||[];trash=r.trash||[];render()}else{$("pl-list").innerHTML='<div class="meta">读不到插件列表：'+esc(r.msg||'')+'</div>'}},function(){$("pl-list").innerHTML='<div class="meta">读不到插件列表，稍后点刷新再试</div>'})}
 function find(id){for(var i=0;i<list.length;i++)if(list[i].id===id)return list[i]}
+document.addEventListener("wb-packs-ext-changed",function(){load();refreshNav()});   // 装了扩展包（static/packs-ext.js）：重读列表、换导航
 document.addEventListener("click",function(e){
 	var b=e.target.closest&&e.target.closest("[data-pl]");if(!b)return;e.preventDefault();
 	var act=b.getAttribute("data-pl"),id=b.getAttribute("data-id"),an=b.getAttribute("data-a"),k=id+'/'+an;
@@ -1083,14 +1087,14 @@ document.addEventListener("click",function(e){
   b.disabled=true;b.textContent=act==="enable"?"启用中…":"停用中…";
   post("/api/plugin-admin/"+act,{id:id}).then(function(r){if(r.plugins)list=r.plugins;render();if(r.ok)refreshNav();if(!r.ok)alert((act==="enable"?"没能启用：":"没能停用：")+(r.msg||"未知原因"))});return}
  if(act==="uninstall"){var p3=find(id),nm=p3?p3.name:id,wasOn=!!(p3&&p3.status==="on");
-  if(!confirm("删除插件「"+nm+"」？"+(wasOn?"\n它正在启用，会先停用再删除。":"")+(p3&&p3.builtin?"\n它的页面、首页卡片和侧栏入口都会去掉，数据留着；回收站里随时能恢复（恢复后是停用状态）。":"\n代码会放进回收站，随时能恢复（恢复后是停用状态）。")))return;
+  if(!confirm("删除插件「"+nm+"」？"+(wasOn?"\n它正在启用，会先停用再删除。":"")+(p3&&p3.ext?"\n这是扩展包：代码放进回收站，数据（设置、密钥、记录）留在原处；回收站里点「恢复」能装回来。":p3&&p3.builtin?"\n它的页面、首页卡片和侧栏入口都会去掉，数据留着；回收站里随时能恢复（恢复后是停用状态）。":"\n代码会放进回收站，随时能恢复（恢复后是停用状态）。")))return;
   var wd=p3&&p3.builtin?false:confirm("要不要把「"+nm+"」的数据（记录、设置、日志）也一起放进回收站？\n\n点「确定」= 一起放进回收站\n点「取消」= 数据留在原处，以后重装还在");
   b.disabled=true;b.textContent=wasOn?"停用中…":"删除中…";
   var un=function(){b.textContent="删除中…";return post("/api/plugin-admin/uninstall",{id:id,with_data:wd}).then(function(r){if(r.plugins)list=r.plugins;if(r.trash)trash=r.trash;render();refreshNav();
    if(!r.ok)alert("没删掉："+(r.msg||"")+(wasOn?"\n（它已经停用了，需要的话再点「启用」）":""))})};
   (wasOn?post("/api/plugin-admin/disable",{id:id}).then(function(r){if(r.plugins)list=r.plugins;if(!r.ok){render();alert("没能停用，所以没删："+(r.msg||"未知原因"));return}return un()}):un());return}
  if(act==="purge"){if(!confirm("彻底删除「"+b.getAttribute("data-n")+"」？删掉就不能恢复了。"))return;b.disabled=true;post("/api/plugin-admin/purge",{name:b.getAttribute("data-n")}).then(function(r){if(r.plugins)list=r.plugins;if(r.trash)trash=r.trash;render();if(!r.ok)alert("没删掉："+(r.msg||""))});return}
- if(act==="restore"){b.disabled=true;b.textContent="恢复中…";post("/api/plugin-admin/restore",{name:b.getAttribute("data-n")}).then(function(r){if(r.plugins)list=r.plugins;if(r.trash)trash=r.trash;render();if(r.ok&&r.msg)alert(r.msg);if(!r.ok)alert("没恢复："+(r.msg||""))});return}
+ if(act==="restore"){var rn=b.getAttribute("data-n");if(/^ext:/.test(rn)&&!confirm("把回收站里这份扩展包代码放回去？\n现在的版本会先放进回收站（还能再换回来）。扩展包是完整权限的代码。"))return;b.disabled=true;b.textContent="恢复中…";post("/api/plugin-admin/restore",{name:rn}).then(function(r){if(r.plugins)list=r.plugins;if(r.trash)trash=r.trash;render();if(r.ok)refreshNav();if(r.ok&&r.msg)alert(r.msg);if(!r.ok)alert("没恢复："+(r.msg||""))});return}
  if(act==="preview"){openPrev(b.getAttribute("data-u"),b.getAttribute("data-t"),b.getAttribute("data-n"));return}
  if(act==="rollback"){var vn=b.getAttribute("data-v");if(!confirm("把这个插件退回到 "+vn+" 那一版？"))return;
   b.disabled=true;b.textContent="退回中…";post("/api/plugin-admin/rollback",{id:id,version:vn}).then(function(r){if(r.plugins)list=r.plugins;render();refreshNav();if(!r.ok)alert(r.msg||"没退回")});return}

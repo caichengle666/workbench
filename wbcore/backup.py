@@ -75,9 +75,9 @@ CATEGORIES = [
      "locks": ["chat/history.lock"]},
     {"id": "agents", "label": "Agent 列表", "unit": "个", "desc": "Agent 名单和头像（令牌不在这里，在「密钥和登录信息」）",
      "paths": ["chat/agents.json", "avatar-*.png", "avatar-*.mp4"]},
-    {"id": "plugins", "label": "插件", "unit": "个", "desc": "已安装插件的代码、数据、版本，启停状态、授权、联动规则、内置插件参数",
+    {"id": "plugins", "label": "插件", "unit": "个", "desc": "已安装插件和扩展包的代码、数据、版本，启停状态、授权、联动规则、内置插件参数",
      "paths": ["plugins/", "data/plugins/", "data/plugin_versions/", "data/plugins_state.json", "data/packs_settings.json",
-               "data/cap_grants.json", "data/rules.json"]},
+               "data/cap_grants.json", "data/rules.json", "packs_ext/"]},
     {"id": "settings", "label": "设置", "unit": "项", "desc": "名称、城市、外部链接、导航、首页布局、播放器续播、音乐源（不含密码）、日程提醒、备份计划、公开页的应用名和联系邮箱",
      "paths": ["workbench.json", "data/nav_pins.json", "data/home_layout.json", "data/player_state.json", "data/music/sources.json", "notify.json",
                "qweather_host", "public_url.txt", "data/calendar_notify.json", "data/backup_settings.json", "data/public_info.json"]},
@@ -91,6 +91,7 @@ CATEGORIES = [
 CAT_IDS = [c["id"] for c in CATEGORIES]
 # 任何类别都不收（就算以后有人把它们登记进来）：会话、备份目录自己、草稿、缓存、壁纸
 NEVER = ("sessions.json", "data/backups/", "plugins_draft/", "data/plugin_draft_archive/", "data/plugin_trash/",
+         "data/packs_ext_trash/", "data/packs_ext_tmp/",   # 扩展包回收站 / 上传暂存（2026-12-04）
          "cache/", "bg_archive/", "agent-bus/", "chat/agent_tasks.json", "chat/typing/", "chat/stream/", "chat/quota.json")
 _NEVER_BASE = re.compile(r"(.*\.(lock|tmp|part|log|log\.\d+|pyc)|\.wb-write-check.*|.*\.bad-\d+)\Z")
 # 字段级密钥：这些文件按类别整份备份，不含密钥时去掉里面的密钥字段；恢复时保留当前的密钥字段
@@ -125,8 +126,15 @@ def _chat_dir():
         return os.path.join(_state_root(), "chat")
 
 
+def _ext_dir():
+    from wbcore.plugins import packs as ext
+    return ext.ext_dir()
+
+
 def abs_path(rel):
-    """包里/登记表里的相对路径 -> 本机绝对路径（chat/ 落到 CHAT_DIR）。"""
+    """包里/登记表里的相对路径 -> 本机绝对路径（chat/ 落到 CHAT_DIR，packs_ext/ 落到扩展包目录）。"""
+    if rel == "packs_ext" or rel.startswith("packs_ext/"):
+        return os.path.join(_ext_dir(), *rel.split("/")[1:]) if rel != "packs_ext" else _ext_dir()
     if rel == "chat" or rel.startswith("chat/"):
         return os.path.join(_chat_dir(), *rel.split("/")[1:]) if rel != "chat" else _chat_dir()
     return os.path.join(_state_root(), *rel.split("/"))
@@ -160,14 +168,53 @@ def safe_rel(rel):
 
 
 # ---------------------------------------------------------------- 插件声明的路径
+_extra_pack_manifests = []   # 校验 / 恢复备份时：备份包里 packs_ext/<id>/manifest.json 的声明也算（扩展包还没装到这台机器上时）
+
+
+def _disk_ext_manifests(known):
+    """扩展包目录里有、但这个进程还没加载的包（装了等重启、或刚恢复）的 manifest。"""
+    out = []
+    try:
+        base = _ext_dir()
+        names = sorted(os.listdir(base))
+    except Exception:
+        return out
+    for d in names:
+        if d in known or not re.fullmatch(r"[a-z][a-z0-9_]{1,31}", d):
+            continue
+        try:
+            with open(os.path.join(base, d, "manifest.json"), encoding="utf-8") as f:
+                m = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(m, dict):
+            out.append((d, {"manifest": m}))
+    return out
+
+
+def _zip_pack_manifests(zf, declared):
+    """备份包里扩展包的 manifest（只读，≤64KB），给 _pack_decls 用。"""
+    out = []
+    for rel in sorted(declared):
+        if re.fullmatch(r"packs_ext/[a-z][a-z0-9_]{1,31}/manifest\.json", rel) and declared[rel].get("size", 0) <= 64 * 1024:
+            try:
+                m = json.loads(zf.read("files/" + rel).decode("utf-8"))
+            except Exception:
+                continue
+            if isinstance(m, dict):
+                out.append((rel.split("/")[1], {"manifest": m}))
+    return out
+
+
 def _pack_decls():
-    """第一方包 manifest 的 "backup"：[(path, category, secret)]，只收安全的相对路径。"""
+    """第一方包（内置 + 扩展包）manifest 的 "backup"：[(path, category, secret)]，只收安全的相对路径。"""
     out = []
     try:
         from wbcore.plugins import packs as ext
         items = list(ext.PACKS.items())
     except Exception:
         items = []
+    items += _disk_ext_manifests(set(k for k, _ in items)) + list(_extra_pack_manifests)
     core = set(p for c in CATEGORIES for p in c["paths"])
     for pid, p in items:
         decl = ((p or {}).get("manifest") or {}).get("backup")
@@ -180,7 +227,7 @@ def _pack_decls():
                 continue
             path = d.get("path")
             rel = safe_rel(path.rstrip("/")) if isinstance(path, str) else None
-            if not rel or path in core or _never(path) or rel.split("/")[0] in ("chat",):
+            if not rel or path in core or _never(path) or rel.split("/")[0] in ("chat", "packs_ext"):
                 continue
             cat = d.get("category") or "plugins"
             if cat not in CAT_IDS or cat == "files":
@@ -501,6 +548,23 @@ AUTO_DEFAULT = {"enabled": True, "freq": "daily", "time": "03:30", "weekday": 0,
                 "include_files": False, "include_secrets": False, "push_on_fail": False}
 
 
+_CAT_ID_RE = re.compile(r"[a-z][a-z0-9_]{0,31}")
+AUTO_CATS_MAX = 64
+
+
+def category_ids():
+    """已登记的类别 id（登记表 + 第一方包 / 插件声明之后；包声明只往已有类别里加路径，不新增类别）。"""
+    return [c["id"] for c in registry()]
+
+
+def _cats_from(v, ids):
+    """把 categories / known 之类的列表规范成「已登记的 id、按登记顺序、去重」；未知 id 丢弃。"""
+    if not isinstance(v, list):
+        return []
+    got = set(x for x in v[:AUTO_CATS_MAX] if isinstance(x, str))
+    return [c for c in ids if c in got]
+
+
 def settings():
     d = _util.read_json_cached(_settings_file(), {}) or {}
     a = d.get("auto") if isinstance(d.get("auto"), dict) else {}
@@ -508,6 +572,18 @@ def settings():
     for k, v in a.items():
         if k in out and type(v) is type(out[k]):
             out[k] = v
+    # 2026-12-04 自动备份自选类别：有 categories 时按它备（include_files / include_secrets 跟着它算）；
+    # known = 保存时所有类别 id 的快照，以后新登记、不在 known 里的 default 类自动包含。没有 categories = 旧行为。
+    if isinstance(a.get("categories"), list):
+        ids = category_ids()
+        out["categories"] = _cats_from(a["categories"], ids)
+        kn = a.get("known")
+        if isinstance(kn, list):
+            out["known"] = [x for x in kn[:AUTO_CATS_MAX] if isinstance(x, str) and _CAT_ID_RE.fullmatch(x)]
+        else:
+            out["known"] = list(ids)       # 手写的文件没有快照：按字面意思，不自动加
+        out["include_files"] = "files" in out["categories"]
+        out["include_secrets"] = "secrets" in out["categories"]
     if out["freq"] not in ("daily", "weekly"):
         out["freq"] = "daily"
     if not re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", out["time"]):
@@ -520,7 +596,8 @@ def settings():
 
 
 def save_settings(payload):
-    """POST /api/backup/settings：{auto:{enabled, freq, time, weekday, keep, include_files, include_secrets, push_on_fail}, max_mb}。"""
+    """POST /api/backup/settings：{auto:{enabled, freq, time, weekday, keep, include_files, include_secrets, push_on_fail,
+    categories?}, max_mb}。categories：自动备份备哪些类别（未知 id 丢弃，全空 400；null = 回到旧的默认类全备）。"""
     if not isinstance(payload, dict):
         raise BackupError("格式不对")
     cur = settings()
@@ -531,6 +608,32 @@ def save_settings(payload):
             if not isinstance(src[k], bool):
                 raise BackupError("%s 要是开或关" % k)
             a[k] = src[k]
+    if "categories" in src:
+        v = src["categories"]
+        if v is None:                       # 回到旧行为：默认类全备 + include_files / include_secrets
+            a.pop("categories", None)
+            a.pop("known", None)
+        else:
+            if not isinstance(v, list) or len(v) > AUTO_CATS_MAX or not all(isinstance(x, str) and len(x) <= 64 for x in v):
+                raise BackupError("categories 要是类别 id 列表")
+            ids = category_ids()
+            cats = _cats_from(v, ids)       # 未知 id 丢弃
+            if not cats:
+                raise BackupError("至少选一项")
+            a["categories"], a["known"] = cats, list(ids)
+    elif "categories" in a and ("include_files" in src or "include_secrets" in src):
+        # 旧客户端只发两个勾：在已选类别上加 / 去快传、密钥
+        cats = list(a["categories"])
+        for k, cid in (("include_files", "files"), ("include_secrets", "secrets")):
+            if k in src:
+                cats = [c for c in cats if c != cid] + ([cid] if src[k] else [])
+        cats = _cats_from(cats, category_ids())
+        if not cats:
+            raise BackupError("至少选一项")
+        a["categories"] = cats
+    if "categories" in a:
+        a["include_files"] = "files" in a["categories"]
+        a["include_secrets"] = "secrets" in a["categories"]
     if "freq" in src:
         if src["freq"] not in ("daily", "weekly"):
             raise BackupError("频率只能是每天或每周")
@@ -645,7 +748,9 @@ def _count_items(cid, rels, root):
         if cid == "agents":
             return _json_len(p("chat/agents.json")) if "chat/agents.json" in rels else 0
         if cid == "plugins":
-            return len(set(r.split("/")[1] for r in rels if r.startswith("plugins/") and r.count("/") >= 2))
+            return len(set(r.split("/")[1] for r in rels if r.startswith("plugins/") and r.count("/") >= 2)) + \
+                len(set(r.split("/")[1] for r in rels if r.startswith("packs_ext/") and r.count("/") >= 2
+                        and not r.startswith("packs_ext/_bundles/")))
     except Exception:
         pass
     return len(rels)
@@ -982,7 +1087,11 @@ def inspect(path, verify=True):
         missing = [r for r in declared if r not in seen]
         if missing:
             raise BackupError("清单里的 %s 在包里找不到" % missing[0])
-        regs = registry()
+        _extra_pack_manifests[:] = _zip_pack_manifests(zf, declared)
+        try:
+            regs = registry()
+        finally:
+            _extra_pack_manifests[:] = []
         by_cat, unknown = {}, []
         for rel in sorted(declared):
             cid = classify(rel, regs)
@@ -1042,7 +1151,7 @@ def _verify_entry(zf, name, decl, dst=None):
 # ---------------------------------------------------------------- 恢复
 def _target(rel):
     """恢复写入的位置：真实路径必须在状态根（chat/ 在 CHAT_DIR）里面，任何一级是符号链接都不行。"""
-    root = _chat_dir() if rel.startswith("chat/") else _state_root()
+    root = _chat_dir() if rel.startswith("chat/") else _ext_dir() if rel.startswith("packs_ext/") else _state_root()
     p = abs_path(rel)
     rr = os.path.realpath(root)
     parent = os.path.realpath(os.path.dirname(p))
@@ -1080,7 +1189,21 @@ def restore(path, cats=None, progress=None, by="user"):
             raise BackupError("不认识的类别：%s" % ", ".join(bad[:5]))
     if not want:
         raise BackupError("没有可恢复的类别（包里没有你选的内容）")
-    regs = registry()
+    with zipfile.ZipFile(path) as zf:   # 备份里扩展包声明的数据路径（扩展包自己的数据和密钥文件）：扩展包还没装到这台机器上也认
+        _man = json.loads(zf.read("manifest.json").decode("utf-8"))
+        _extra_pack_manifests[:] = _zip_pack_manifests(
+            zf, {f["path"]: f for f in _man.get("files") or [] if isinstance(f, dict) and safe_rel(f.get("path"))})
+    try:
+        regs = registry()
+    finally:
+        _extra_pack_manifests[:] = []
+    ext_before = {}
+    if "plugins" in want:
+        try:
+            from wbcore.plugins import packs_ext as _pext
+            ext_before = _pext.code_sig()
+        except Exception:
+            pass
     reg_by = {c["id"]: c for c in regs}
     need = sum(c["bytes"] for c in info["categories"] if c["id"] in want)
     _check_disk(need * 2, "恢复")
@@ -1126,6 +1249,9 @@ def restore(path, cats=None, progress=None, by="user"):
             with _Locks(reg_by[cid].get("locks"), exclusive=True):
                 try:
                     cur = current_files([cid], regs)[cid]
+                    if cid == "plugins" and not any(r.startswith("packs_ext/") for r in staged[cid]):
+                        # 备份里没有扩展包（扩展包出现之前的旧备份）：本机装好的扩展包原样留着，不当成「备份里没有就移走」
+                        cur = [r for r in cur if not r.startswith("packs_ext/")]
                     olds = {}
                     for rel in cur:
                         src = _target(rel)
@@ -1170,6 +1296,17 @@ def restore(path, cats=None, progress=None, by="user"):
         except Exception as e:
             print("[backup] 插件重载出错：%r" % (e,), flush=True)
             restart = True
+        if "plugins" in want:   # 扩展包代码（packs_ext/）：没加载过的当场加载，加载过且变了的要重启（2026-12-04）
+            try:
+                from wbcore.plugins import packs_ext as _pext
+                need, note = _pext.after_restore(ext_before)
+                if need:
+                    restart = True
+                    warnings.append(note)
+            except Exception as e:
+                print("[backup] 扩展包重载出错：%r" % (e,), flush=True)
+                restart = True
+                warnings.append("扩展包需要重启服务后才生效")
         shutil.rmtree(work, ignore_errors=True)
     # 5) 让各模块的内存缓存失效
     for cid in want:
@@ -1408,6 +1545,26 @@ def due_slot(now_ts=None):
     return int(slot)
 
 
+def auto_categories(a=None):
+    """自动备份实际会备的类别 id（按登记顺序）。
+    没有 categories：旧行为 = default 类 + include_files 时快传 + include_secrets 时密钥。
+    有 categories：所选的（已登记的）+ 保存之后新登记、不在 known 快照里的 default 类。"""
+    if a is None:
+        a = settings()["auto"]
+    regs = registry()
+    ids = [c["id"] for c in regs]
+    if "categories" not in a:
+        want = set(c["id"] for c in regs if c.get("default", True))
+        if a.get("include_files"):
+            want.add("files")
+        if a.get("include_secrets"):
+            want.add("secrets")
+    else:
+        known = set(a.get("known") or [])
+        want = set(a["categories"]) | set(c["id"] for c in regs if c.get("default", True) and c["id"] not in known)
+    return [c for c in ids if c in want]
+
+
 def tick(now_ts=None):
     """检查一次是否到点（含重启后补跑错过的那一次）。返回本次生成的备份名或 None。"""
     slot = due_slot(now_ts)
@@ -1416,8 +1573,15 @@ def tick(now_ts=None):
     a = settings()["auto"]
     _update_state(last_slot=slot, last_try=int(time.time()))
     try:
-        res = run_sync(lambda p: create(include_secrets=a["include_secrets"], include_files=a["include_files"],
-                                        trigger="auto"))
+        if "categories" in a:
+            cats = auto_categories(a)
+            if not cats:
+                raise BackupError("自动备份没有可备的类别，请在「自动备份 · 设置」里重新勾选")
+            res = run_sync(lambda p: create(cats, include_secrets="secrets" in cats, include_files="files" in cats,
+                                            trigger="auto"))
+        else:   # 旧设置：和以前完全一样
+            res = run_sync(lambda p: create(include_secrets=a["include_secrets"], include_files=a["include_files"],
+                                            trigger="auto"))
         _update_state(last_ok={"at": int(time.time()), "name": res["name"], "slot": slot}, last_error=None)
         return res["name"]
     except Exception as e:
@@ -1604,7 +1768,8 @@ def overview():
         free = disk_free()
     except OSError:
         free = 0
-    return {"ok": True, "categories": _cats_public(), "settings": {"auto": a, "max_mb": s["max_mb"]},
+    return {"ok": True, "categories": _cats_public(), "settings": {"auto": a, "max_mb": s["max_mb"],
+                                                                     "auto_categories": auto_categories(a)},
             "state": {"last_ok": st.get("last_ok"), "last_error": st.get("last_error"), "last_restore": st.get("last_restore"),
                       "next": nxt},
             "backups": list_backups(), "job": job(), "dir": "data/backups/",
@@ -1775,7 +1940,7 @@ def _cap_list(args, ctx):
     rows = list_backups()[:lim]
     return {"ok": True, "backups": [{k: r[k] for k in ("name", "size", "created", "trigger", "include_secrets",
                                                      "include_files", "categories")} for r in rows],
-            "auto": settings()["auto"]}
+            "auto": settings()["auto"], "auto_categories": auto_categories()}
 
 
 def _cap_create(args, ctx):

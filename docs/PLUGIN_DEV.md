@@ -45,6 +45,7 @@
 | AST 检查只提供诊断信息，不作为安全边界或执行许可 | ✅ |
 | 能力 / 日程来源 / `schedule` 的运行：每次调用起独立子进程（`python3 -I wbcore/plugins/child.py`，环境变量清空，工作目录是 `data/plugins/<id>/`），`ctx` 方法（含 `ctx.call` / `ctx.emit`）经管道由内核代办；超时整组 kill（能力默认 15 秒、`provides[].timeout` 最多 120；定时默认 60 秒、`timeout: {"run": 秒}` 最多 600）；同一插件同时最多 4 个能力子进程；`print` 进插件日志；连续 5 次出错自动停用 | ✅ 2026-11-25（v2：2026-11-29） |
 | 第一方 `packs/` 内置包、旧业务 API 与配置 | ✅ 继续运行 |
+| 扩展包：插件页「安装扩展包」上传 zip，装到状态目录 `packs_ext/`，和内置包同一套 `register(r)`、完整权限；升级 / 卸载 / 回退走回收站；Agent 不能装 | ✅ 2026-12-04（`wbcore/plugins/packs_ext.py`，见 §21；示例 `docs/examples/ext-demo/`） |
 | `settings`（text / number / secret），管理页填写；secret 不回传 | ✅ |
 | 侧栏菜单和配置页：启用后显示声明的菜单/设置；单个插件页自动列出能力（可「试一下」）、事件与日程、结果和日志；停用后隐藏 | ✅ |
 | 限时与失败计数：超时整组 kill，连续失败 5 次自动停用 | ✅ |
@@ -74,7 +75,7 @@
 | **配置页面插件** | manifest-only：菜单、设置（text / number / secret）、`source` 通用数据源（json / rss / csv + 字段映射）、首页 `cards` | 更复杂的配置 schema（下拉、日期等字段类型） |
 | **交互页面插件（含小组件）** | 第一方 `packs/mindmap/`；用户插件 `page/index.html`（启用后同源 iframe + `WB.call`，草稿沙箱预览）；首页卡片 `cards` | 页面插件资源只认 page/ 下白名单扩展名；同源页面是「可信」的，不是隔离边界 |
 | **Python 后端插件（含事件自动化）** | `plugin.py` 在独立子进程里执行，能力（`provides`）/ 日程来源 / `ctx`（含 `ctx.call`、`ctx.emit`）/ `schedule` 可用；事件进联动规则；Agent 草稿区试跑 | 订阅别人的事件（只能由用户在「联动」配规则，规则动作可以是本插件 `rule_action` 能力）；子进程不是安全边界 |
-| **外部集成插件** | 仓库内已有受信任第一方 `mail`、`files`、`notes`、`mindmap` 包 | 通用仓库外 provider 插件运行时、固定的 provider/schema/secret/网络契约；第一方包不代表第三方集成已开放 |
+| **外部集成插件** | 仓库内已有受信任第一方 `mail`、`files`、`notes`、`mindmap` 包；部署方自己的集成可以做成扩展包（§21） | 通用仓库外 provider 插件运行时、固定的 provider/schema/secret/网络契约；第一方包不代表第三方集成已开放 |
 
 主题/外观可作为配置或交互呈现能力评估，不另增第五类。Agent 编写是开发和审核流程，不是插件类别或额外权限等级。
 
@@ -108,6 +109,8 @@ def register(r):
 ```
 
 这个包的 manifest 写了 `"read_only": true`：只能登记 read 能力，登记 write 直接报错。
+
+**扩展包（2026-12-04）**：只适合某个部署自己用的整包功能（行业专用页面、对接内部系统等）不必放进 `packs/`、也不必进公开仓库和镜像——按同样的写法做成「扩展包」，打成 zip 后在插件页「安装扩展包」装到状态目录 `packs_ext/`。和内置包同一套 `register(r)`、同一个进程、完整权限，只有用户能装（Agent 不能），见 §21 和示例 `docs/examples/ext-demo/`。
 
 2026-11-27 起包还能登记（只增，旧挂载点不变；写法见 `packs/files/pack.py`）：
 
@@ -423,7 +426,7 @@ def run(ctx):
 
 当前推荐安装方式：在「插件」页选择 ZIP 并点「上传 ZIP 并校验」。ZIP 根目录直接放 `manifest.json`（不能额外套一层目录），可选 `plugin.py`、`README.md` 和 `page/` 页面资源。服务端会限制文件大小/类型、拒绝路径穿越、符号链接和特殊文件，并按 **v2 协议**校验 manifest（`provides` / `emits` / `calendar`、名字前缀、保留 id、未知字段；旧 `actions` 直接报错并说明怎么改）、入口和代码；上传只会创建草稿，不写正式 `plugins/`，不执行或启用代码。带页面的草稿可先预览；声明了 `provides` / `calendar` / `schedule` 的草稿须试跑成功，然后点「标记为 ready」，最后仍需用户单独点「启用」。没有需要执行的 Python 入口时，静态校验通过即可 ready。
 
-上传限制：压缩包最多 8MiB；解压后最多 8MiB、50 个文件、单文件最多 2MiB（`manifest.json`、`plugin.py` 和 `README.md` 分别按其现有上限）；只接受根目录 `manifest.json`、`plugin.py`、`README.md` 与 `page/` 下已支持的静态资源。带 `page/` 时必须有 `page/index.html`。第一方 `packs/` 包（如 mindmap）不能通过用户插件 ZIP 上传，必须随项目代码发布。
+上传限制：压缩包最多 8MiB；解压后最多 8MiB、50 个文件、单文件最多 2MiB（`manifest.json`、`plugin.py` 和 `README.md` 分别按其现有上限）；只接受根目录 `manifest.json`、`plugin.py`、`README.md` 与 `page/` 下已支持的静态资源。带 `page/` 时必须有 `page/index.html`。第一方 `packs/` 包（如 mindmap）不能通过用户插件 ZIP 上传，必须随项目代码发布；要上传安装整包功能请做成扩展包（§21，插件页「安装扩展包」，和用户插件 ZIP 是两个入口）。
 
 上传并非安全沙箱：静态扫描和子进程试跑都不能隔离任意恶意代码。只上传信任来源的代码；Python 代码在工作台服务端的独立子进程运行，但仍与服务使用同一 OS 用户；预览页通过 sandbox iframe 隔离，但启用后的页面按可信同源代码处理。
 
@@ -1067,7 +1070,9 @@ class DemoSource(MusicSource):
   ```
   `exclude` 不进备份（缓存、可以重新拉的东西）；`secret` 归「密钥和登录信息」类（用户勾选才带，恢复插件类时不会被移走）。其他字段内核不认。
 - **第一方包**：数据不在 `data/plugins/` 下的，在 `packs/<id>/manifest.json` 写 `"backup": [{"path": "history/", "category": "plugins"}, {"path": "watch.json"}]`（相对状态根；`category` 可省，默认 `plugins`，也可以是登记表里别的类别 id，不能是 `files`；`"secret": true` 归密钥类）。不能声明内核已登记或永远不收的路径（`sessions.json`、`data/backups/`、`cache/`…），也不能是 `chat/` 下的。邮箱包声明 `data/mail/accounts.json`（插件类）和 `data/mail/secrets.json`（`"secret": true`；含应用专用密码、「用 Google 登录」的 refresh token 和部署者自带的 OAuth 客户端密钥），邮件缓存 `cache.sqlite3` 不声明（可以重新同步，不进备份）。
+- **扩展包（2026-12-04，§21）**：代码目录 `packs_ext/` 整个归「插件」类，`data/packs_ext_trash/`、`data/packs_ext_tmp/` 永远不收；扩展包 manifest 的 `backup` 声明和内置包一样认，备份包里带着的扩展包 manifest 在恢复时也认（扩展包还没装到新机器上也能恢复它的数据）。示例扩展包声明了 `ext_demo.json`（插件类）。
 - 内核模块新加运行态文件时，要在 `backup.CATEGORIES` 登记（不登记就不进备份），有自己文件锁的写进 `locks`，有内存缓存的在 `backup._reload` 里让它失效，并在 `tests/test_backup.py` 加用例。
+- 自动备份类别是用户自己勾的（2026-12-04，`data/backup_settings.json` 的 `auto.categories` + 快照 `auto.known`）：插件 / 包声明的路径归到哪个类别，就跟着那个类别进不进自动备份。内核以后在 `backup.CATEGORIES` **新增一个类别**时：`default` 不写（= True）的，用户保存设置之后才出现的这个类别会自动进自动备份；写 `"default": False` 的（大文件、敏感数据）不会自动进，要用户在「自动备份 · 设置」里勾。详见 `docs/DEVELOP.md`「备份与恢复」→「自动备份备哪些」。
 - Agent 能力：`backup.list`（read）、`backup.create`（write，撤销不了：Agent 每次调都弹窗问用户；只生成不含密钥的备份）。没有恢复和删除能力。
 
 ## 17. 全局搜索提供者（2026-11-30）
@@ -1462,3 +1467,87 @@ WBC.staleBar(formEl, { text: "这条刚被" + (WBC.byText(changes) || "别的页
 ### 20.7 参考实现
 
 `static/calendar-todos.js`（安静重读、编辑框提示条）、`static/calendar-hub.js`、`static/home-layout.js`（首页小卡按 `data-live` 重取、首页布局提示条）、`static/agent-actions.js`（弹窗保住滚动、确认中不动）、`webui.HOME_JS`（便签、倒计时、状态卡）、`webui.PLH_JS`（用户插件卡片）、`packs/notes/static/notes.js`（列表按已加载条数重读、编辑器用原有横幅提示）、`packs/mindmap/static/mindmap.js`（没改动直接载入、有改动出提示条）、`packs/files/static/files.js` / `files-clip.js`、`packs/mail/static/mail.js`（收件箱、草稿列表、草稿编辑框）、`static/rules.js`（规则列表、执行记录、编辑弹窗）。测试照 `tests/test_live_changes.py`。
+
+## 21. 扩展包：可上传安装的第一方包（2026-12-04）
+
+只适合某个部署自己用的整包功能（行业专用页面、对接内部系统、带私有配置的集成……）不必进公开仓库和镜像：做成「扩展包」，**公开版镜像 + 装上扩展包 + 备份恢复 = 部署方自己的完整版**。代码 `wbcore/plugins/packs_ext.py`（安装 / 升级 / 卸载 / 回退）、`wbcore/plugins/packs.py`（加载），前端 `static/packs-ext.js|css`，测试 `tests/test_packs_ext.py`，示例 `docs/examples/ext-demo/`。
+
+### 21.1 它是什么、和另外两种插件的区别
+
+| | 内置包 `packs/<id>/` | 扩展包 `<状态根>/packs_ext/<id>/` | 我的插件 `plugins/<id>/` |
+|---|---|---|---|
+| 代码从哪来 | 随镜像（公开仓库） | 用户在插件页「安装扩展包」上传 zip（或运维用打包脚本 `--install` 装） | 用户 / Agent 上传或写草稿 |
+| 接口 | `register(r)`（§0.2） | **和内置包一模一样**：`register(r)`、同一个进程、能直接 import `wbcore` | manifest + `plugin.py`（受限 `ctx`、子进程） |
+| 权限 | 完整 | **完整**（不是沙箱，装之前页面上要勾「我知道这是完整权限的代码」） | 子进程隔离故障（不是安全边界） |
+| 谁能装 | — | 只有登录用户在页面上（`X-WB` + 同源）；**Agent 一律不能装**（`/api/agent/plugin/upload` 收到扩展包 403 `ext_user_only`，`/api/agent/plugin/ext*`、`/api/agent/packs-ext*` 403） | 用户；Agent 只能写草稿 |
+| 启用 / 设置 / 数据 | `data/plugins_state.json` 的 `packs`、`data/packs_settings.json`、包自己的数据文件 | **完全同内置包**（同一套键）：装上后原来的启用状态、设置、数据直接生效 | `data/plugins/<id>/` |
+| 删除 | 记进 `packs_removed`，代码不动 | 代码进扩展包回收站，数据原地保留 | 代码进回收站，数据默认留着 |
+| 备份 | 不进（随镜像） | `packs_ext/` 整个归「插件」类 | 归「插件」类 |
+
+### 21.2 加载：`packs` 包的 `__path__`
+
+启动时 `load_packs()` 先扫 `packs/`，再把扩展包目录 **追加** 到 `packs` 包的 `__path__` 末尾，扫 `packs_ext/`，按 manifest 的 `order` 一起导入登记。于是扩展包里的 `from packs.<共享模块> import …`、`packs.<包 id>.core` 和写内置包时一样，不用改；一个包从 `packs/` 挪成扩展包也不用改 import。
+
+- **内置优先**：`packs/` 在 `__path__` 前面；扩展包 id 和内置包 id 一样时扩展包那份不加载（`ext.EXT_CONFLICTS` 记一笔，插件页不显示），安装时直接拒绝；共享模块名和 `packs/` 下已有的名字（目录或 `.py`）一样也拒绝。
+- **利**：零改动、模块名不变（导入缓存、日志、测试都认）；扩展包能像内置包一样直接用内核。
+- **弊**：命名空间是共享的——扩展包能 import 内置包的模块（可信代码，允许，但写包时仍按 §0.2「按能力名调，不要直接 import 别的包」）；以后内置新增一个和已装扩展包同名的包，会把扩展包那份挡掉（启动日志和 `GET /api/plugin-admin/ext/status` 的 `conflicts` 里能看到）；扩展包目录下任何顶层 `.py` 都会变成 `packs.<名>`，所以顶层只收 bundle.json 里列为 `shared` 的文件。**给扩展包和共享模块起一个不容易和内置包撞的名字**（比如带上自己的前缀）。
+- 选这个而不是单独的 `packs_ext` 包：单独的包要把所有 `packs.xxx` import 改掉，一个包在内置和扩展之间挪动时代码、测试、兼容导出全要跟着改。
+- `packs/` 里只剩 `__pycache__` 的空目录（老部署 `git pull` 删掉某个包、改由扩展包提供之后会留下）**不算包**（要有 `manifest.json` 或 `pack.py`），不会把同名扩展包挡掉。
+- 目录：`WB_PACKS_EXT` 环境变量（开发 / 测试用）> `<状态根>/packs_ext`（容器 `/data/packs_ext`，裸机状态根 = 代码目录时就是 `<代码目录>/packs_ext`，已 gitignore）。
+- 老部署样板 `legacy_instance.json`（见 `wbcore/config.py`）也可以作为共享文件随扩展包放在扩展包目录里：内核依次找 `packs/legacy_instance.json` 和 `<扩展包目录>/legacy_instance.json`，都没有就是通用版。只在没有 `workbench.json` 的第一次启动用一次。
+
+### 21.3 热加载还是重启
+
+- **热加载**（装完马上能用）：这个进程里从没导入过的包——第一次装、或卸载后装回同一份代码（同一份代码直接用内存里的模块重新登记）。导入、`register(r)`、前端资源预登记、`apikeys.API_KEYS` 快照都当场做；启用状态照 `plugins_state.json`。
+- **要重启**：已经导入过、代码变了的包（升级、回退到别的版本），或共享模块内容变了（此时这个扩展包的所有包都算）。新代码放好，旧代码继续跑到重启；插件页这张卡标「新版本已放好…重启服务后生效」，`/api/plugin-admin/list` 这一行多 `restart`（原因），装好但还没加载的包也会列一行 `status: "restart"`。
+- 为什么不做热替换：Python 里换掉已导入的模块没法干净（别的模块、后台线程、已登记的回调还拿着旧函数），半吊子的热替换比明确提示重启更危险。
+- 卸载不用重启：包要先停用，卸载时撤掉它在内存里的全部登记（路由、能力、事件、卡片…），模块留在内存里，重启后才真没了。
+
+### 21.4 zip 格式（bundle.json）
+
+以示例扩展包为例：
+
+```
+ext-demo-1.0.0.zip
+├── bundle.json
+├── ext_demo_common.py        共享模块（shared）
+└── ext_demo/manifest.json  ext_demo/pack.py
+```
+
+```json
+{"format": "wb-ext-bundle", "format_version": 1, "api_version": 1,
+ "name": "ext-demo", "title": "示例扩展包", "version": "1.0.0", "desc": "…",
+ "packs": ["ext_demo"], "shared": ["ext_demo_common.py"],
+ "files": [{"path": "ext_demo/pack.py", "size": 1950, "sha256": "…"}, …],
+ "built_at": "2026-12-04T13:48:00+0800", "source": "git:<短哈希>"}
+```
+
+- `name` 2–48 位 `[a-z0-9_-]`（第一位字母或数字），`version` ≤40 位 `[0-9A-Za-z.+_-]`；`packs` 1–32 个包 id（`[a-z][a-z0-9_]{1,31}`）；`shared` 是根目录的 `<名>.py` / `<名>.json`；`files` 列出除 bundle.json 外的**全部**文件（多一个、少一个、大小或 sha256 不对都拒绝）。每个包目录要有 `manifest.json`（`id` = 目录名、`api_version: 1`）和 `pack.py`。
+- 打包：`python3 docs/examples/ext-demo/build.py`（仅标准库）→ `docs/examples/ext-demo/dist/ext-demo-<版本>.zip`；`--version` 改版本号，`--out` 改输出，`--install <目录>` 不打 zip、直接装进扩展包目录（命令行部署用，目录里同名的旧文件先挪到旁边的 `packs_ext.bak-<时间>/`）。同样的代码打出同样的文件内容（时间戳固定；`built_at` 除外）。模板是同目录的 `bundle.json`。写自己的扩展包时把整个目录复制一份、改 `bundle.json`，脚本不用改。
+
+### 21.5 上传校验（一项不能少）
+
+登录 + `X-WB: 1` + 同源（Origin / Sec-Fetch-Site）；请求体 ≤16MB（读请求体之前 413）；`Content-Type` 只收 `application/zip` / `application/octet-stream`（415）。zip：不是 zip / 加密 / 条目超 600 个拒绝；路径不能是绝对路径、`..`、`.`、空段、反斜杠、盘符、控制字符，层级 ≤6，不收 `__pycache__`，不收符号链接和特殊文件；后缀白名单 `.py .json .js .css .html .svg .png .jpg .jpeg .gif .webp .ico .txt .md`；单个文件 ≤4MB、合计 ≤32MB、单条压缩比 >100（且 >1MB）当炸弹，读的时候最多读到上限 +1、读多了也拒绝；所有 `.py` 用 `compile()` 做语法检查（不执行），所有 `.json` 要能解析；包 id 不能和内置包、已装的用户插件重名，共享文件不能和 `packs/` 下已有名字重名。校验全过才放进暂存（`data/packs_ext_tmp/<令牌>/`，30 分钟过期），**不执行任何上传的代码**；安装时再按 sha256 核一遍暂存文件（被动过 409）。
+
+### 21.6 接口（都要登录；POST 再要 `X-WB: 1` + 同源）
+
+- `POST /api/plugin-admin/ext/stage`（请求体 = zip 原始字节）→ `200 {ok, token, ttl, bundle:{name, version, title, desc, built_at, source}, installed_version, packs:[{id, name, version, desc, provides, action: install|upgrade, current_version, current_bundle, files, bytes}], shared:[{name, action: new|replace|same, size}], files:[{path, size}], file_count, total_bytes, restart_expected, warnings, trust_note}`；不合格 `400 / 413 {ok:false, msg, problems:[…], code}`（`code: conflict` 是重名）。
+- `POST /api/plugin-admin/ext/install {token, ack: true}` → `200 {ok, msg, loaded:[id], errors:{id: 原因}, restart, restart_ids, trash, plugins, trash}`；`ack` 不是布尔 `true` → `400 code: need_ack`；令牌不对 400；过期 / 用过 `404 code: gone`；暂存文件被动过 409。
+- `POST /api/plugin-admin/ext/cancel {token}` → 清掉暂存。
+- `GET /api/plugin-admin/ext/status`（要 `X-WB`）→ `{ok, dir, bundles:[{name, version, title, packs, shared, installed_at}], packs, manual（目录里有、但没有安装记录的，手动解压的）, loaded, pending:{id: 原因}, conflicts, limits, trust_note}`。
+- 卸载 / 回退走原来的插件接口：`POST /api/plugin-admin/uninstall {id}`（扩展包：要先停用；代码进 `data/packs_ext_trash/<时间>-<扩展包名>-uninstall/`，这个扩展包最后一个包也卸了时共享文件一起进去；数据、设置、启用状态原地保留；`plugins_state.json` 记 `packs_ext_uninstalled`，严格预检据此不把它当成缺包）、`POST /api/plugin-admin/restore {name: "ext:<回收站项>"}`（回退到升级前的旧版 / 装回卸载的；现在的版本先进回收站，所以还能再换回来）、`POST /api/plugin-admin/purge {name: "ext:<回收站项>"}`。这三条 2026-12-04 起都加了同源校验。回收站最多 20 项。
+- 审计：每次上传、安装、升级、取消、卸载、回退、彻底删除写一行 `data/packs_ext.log`（时间、`user`、做了什么）。Agent 操作记录（`wbcore/journal.py`）只记 Agent / 联动规则的可撤销写操作，扩展包只有用户能装，所以不进那里。
+
+### 21.7 备份
+
+`packs_ext/` 整个归「插件」类（含 `_bundles/` 安装记录，`__pycache__` 不收）；`data/packs_ext_trash/`、`data/packs_ext_tmp/` 永远不收。扩展包 manifest 的 `backup` 声明（§16，比如示例扩展包的 `ext_demo.json`）在**备份包里带着扩展包时**也认——换新机器、扩展包还没装时直接恢复，这些数据照样恢复。恢复后：没加载过的扩展包当场加载，加载过且代码变了的结果里 `restart: true` + 提示「扩展包 X 的代码换了，重启服务后生效」。恢复一个**没有 `packs_ext/` 的旧备份**的插件类时，本机装好的扩展包原样留着（不当成「备份里没有就移走」）。
+
+### 21.8 写一个扩展包（照 `docs/examples/ext-demo/`）
+
+1. 把 `docs/examples/ext-demo/` 复制一份（放在你自己的仓库里，不用放进本仓库），改 `bundle.json` 的 `name` / `title` / `version` / `desc` / `packs` / `shared`。
+2. 每个包一个目录，照内置包写：`manifest.json`（`id` = 目录名、`api_version: 1`、`name`、`version`、`order`、`desc`、`provides`，有数据要备份就写 `backup`）+ `pack.py` 的 `register(r)`（§0.2）。按 §18 默认登记一张首页卡片（`r.home("card", data=…)`，不写 HTML）。几个包共用的代码放成顶层共享模块，在 `shared` 里列出来，用 `from packs.<名> import …`。示例里：`r.nav` 侧栏入口、`r.page` 页面、`r.home("card")` 首页卡片、`r.get` 只读接口、`r.capability` 能力，共享模块 `ext_demo_common.py` 读状态根的 `ext_demo.json`。
+3. 数据路径照内置包：相对状态根（`wbcore.config.state_path(...)`），`backup` 声明照 §16；密钥用 `r.api_key`（文件在状态根）。
+4. 打包：`python3 <你的目录>/build.py` → `dist/<名>-<版本>.zip`；先自查 `python3 -c "from wbcore.plugins import packs_ext as p; p.validate_zip(open('x.zip','rb').read())"`（在本仓库根目录执行）。
+5. 安装：插件页「安装扩展包」→ 选 zip →「上传并检查」→ 看预览（新装 / 升级、共享文件、文件清单）→ 勾「我知道这是完整权限的代码」→「安装」。命令行部署也可以 `build.py --install <状态根>/packs_ext`（容器部署之后 `chown -R 10001:10001` 再重启）。
+6. 测试：照 `tests/__init__.py` 的 `install_ext_demo()` / `ext_demo_zip()` 把它装进临时扩展包目录（`WB_PACKS_EXT` 指过去再 `import wbcore`，或者用 `tests.test_packs.Server` 把它装进副本的 `packs_ext/`），完整例子见 `tests/test_packs_ext.py`。
+7. 升级：改代码、提高 `version` 重新打包上传即可（旧版进扩展包回收站，可回退）；已经加载过的包升级后要重启服务才用上新代码（§21.3）。

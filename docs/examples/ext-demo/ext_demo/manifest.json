@@ -1,0 +1,17 @@
+{
+  "id": "ext_demo",
+  "api_version": 1,
+  "name": "示例扩展",
+  "version": "1.0.0",
+  "order": 90,
+  "desc": "扩展包写法示例：侧栏页面、首页卡片、只读接口 /api/ext_demo/items、Agent 能力 ext_demo.items。数据在状态根的 ext_demo.json（没有就显示示例数据）。",
+  "provides": [
+    "侧栏「示例扩展」（/?mode=ext_demo）",
+    "首页卡片「示例扩展」",
+    "/api/ext_demo/items",
+    "能力 ext_demo.items（read）"
+  ],
+  "backup": [
+    {"path": "ext_demo.json", "category": "plugins"}
+  ]
+}

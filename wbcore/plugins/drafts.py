@@ -223,6 +223,13 @@ def upload_archive(aid, raw, task_id=None):
             if existing.get("status") != "approved":
                 return 409, {"ok": False, "msg": "任务已进入 ready/启用阶段，不能再替换文件"}
 
+    if _upload.looks_like_bundle(raw):   # 扩展包（bundle.json）是完整权限的代码：只能用户在插件页「安装扩展包」装
+        if aid == "user":
+            return 400, {"ok": False, "code": "ext_bundle", "msg": "这是扩展包（根目录是 bundle.json），请用「安装扩展包」安装",
+                         "problems": ["这是扩展包（根目录是 bundle.json），请用「安装扩展包」安装"]}
+        return 403, {"ok": False, "code": "ext_user_only",
+                     "msg": "扩展包是完整权限的代码，只能由用户在插件页「安装扩展包」安装；Agent 不能安装扩展包",
+                     "problems": ["Agent 不能安装扩展包"]}
     try:
         package = _upload.stage_zip(raw, _root())
     except _upload.UploadError as exc:
@@ -764,6 +771,9 @@ def uninstall(pid, with_data=False):
     """删除用户插件：要先停用；代码移到回收站；数据默认留在原处（with_data=True 时一起进回收站）。返回 (ok, msg)。"""
     if not DIR_RE.fullmatch(pid or ""):   # 和 scan() 认的文件夹名一致：名字不合规的坏插件也能删
         return False, "插件 id 不对"
+    from wbcore.plugins import packs_ext as _pext
+    if _ext.is_ext(pid) or (pid not in _ext.PACKS and pid in _pext.ext_pack_ids()):   # 扩展包：代码进扩展包回收站，数据原地保留（2026-12-04）
+        return _pext.uninstall(pid)
     if pid in _ext.PACKS:   # 随仓库发布的包：不动代码文件（仓库更新会带回来），记成「已删除」；数据原地保留
         ok, msg = _ext.remove_pack(pid)
         if ok:
@@ -807,6 +817,11 @@ def trash_list():
         rows = _ext.removed_packs()
     except Exception:
         rows = []
+    try:
+        from wbcore.plugins import packs_ext as _pext
+        rows += _pext.trash_list()   # 扩展包：升级前的旧版、卸载的代码（name 以 ext: 开头）
+    except Exception as e:
+        print("[plugin-draft] 扩展包回收站读不了：%r" % (e,), flush=True)
     root = _trash_root()
     if os.path.isdir(root):
         for x in sorted(os.listdir(root), reverse=True):
@@ -821,6 +836,12 @@ def trash_list():
 def restore(name):
     """从回收站恢复（恢复后是停用状态）。返回 (ok, msg)。"""
     name = str(name or "")
+    if name.startswith("ext:"):   # 扩展包回收站：回退到旧版 / 装回卸载的（2026-12-04）
+        from wbcore.plugins import packs_ext as _pext
+        try:
+            return True, _pext.restore(name[4:])["msg"]
+        except _pext.ExtError as e:
+            return False, str(e) + ("：" + "；".join(e.problems[:5]) if e.problems else "")
     if name.startswith("pack:"):
         pid = name[5:]
         if not DIR_RE.fullmatch(pid):
@@ -947,7 +968,10 @@ from wbcore.plugins import rules as _rules  # noqa: E402
 def purge(name):
     """回收站里彻底删除一项：插件代码（和一起放进来的数据）直接删掉，不能恢复。"""
     name = str(name or "")
-    if name.startswith("pack:"):
+    if name.startswith("ext:"):
+        from wbcore.plugins import packs_ext as _pext
+        ok, msg = _pext.purge(name[4:])
+    elif name.startswith("pack:"):
         pid = name[5:]
         if not DIR_RE.fullmatch(pid):
             return False, "参数不对"

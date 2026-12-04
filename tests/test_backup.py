@@ -62,6 +62,9 @@ PLUGIN_MANIFEST = {"id": "bk_demo", "name": "备份演示", "desc": "测试用",
 def _seed():
     """一套「有内容」的状态。"""
     ext.set_enabled("mindmap", True)
+    from tests import install_ext_demo   # 扩展包目录（<状态根>/packs_ext）里放一个示例扩展包，测它归「插件」类
+    if not os.path.isdir(S("packs_ext", "ext_demo")):
+        install_ext_demo(S("packs_ext"))
     chat.agent_tokens()
     mid, _ = mindmap.mindmap_create("项目规划")
     mindmap.mindmap_save(dict(mindmap.mindmap_load(), title="主导图A"))
@@ -236,7 +239,10 @@ class BackupPackTest(_Base):
         self.assertEqual(cats["todos"]["items"], len(todos.todos_load()))
         self.assertEqual(cats["chat"]["items"], 1)
         self.assertEqual(cats["agents"]["items"], 2)
-        self.assertEqual(cats["plugins"]["items"], 1)
+        # 1 个用户插件 + 扩展包目录里的扩展包（_seed 放了示例扩展包；packs_ext/ 也归「插件」类）
+        from wbcore.plugins import packs_ext as _pe
+        self.assertEqual(cats["plugins"]["items"], 1 + len(_pe.ext_pack_ids()))
+        self.assertTrue(any(n.startswith("packs_ext/") for n in names))
         self.assertNotIn("files", cats)
         self.assertNotIn("secrets", cats)
 
@@ -604,6 +610,192 @@ class BackupScheduleTest(_Base):
         self.assertEqual(stat.S_IMODE(os.stat(backup._settings_file()).st_mode), 0o600)
 
 
+class BackupAutoCatsTest(_Base):
+    """2026-12-04 自动备份自选类别：backup_settings.json 的 auto.categories / auto.known。"""
+    DEFAULTS = ["mindmap", "todos", "countdown", "records", "notes", "chat", "agents", "plugins", "settings"]
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        chat.agent_tokens()
+        todos.todo_save({"title": "自选类别待办"})
+        work_records.work_records_save({"work_date": "2026-12-04", "content": "自选类别记录", "customer_project": "x"})
+        _w("data/countdowns.json", {"hidden": [], "items": [{"name": "年会", "date": "2027-01-20"}]})
+        _w("data/files/blobs/ac1", b"A" * 64)
+
+    def setUp(self):
+        _clear_backups()
+        backup._save_state({})
+        if os.path.exists(backup._settings_file()):
+            os.remove(backup._settings_file())
+
+    def tearDown(self):
+        if os.path.exists(backup._settings_file()):
+            os.remove(backup._settings_file())
+        backup._save_state({})
+
+    def _tick(self):
+        armed = backup.settings()["armed_at"] or int(time.time())
+        name = backup.tick(armed + 2 * 86400)
+        self.assertIsNotNone(name, backup._load_state().get("last_error"))
+        names, man = _zip_names(os.path.join(backup.backups_dir(), name))
+        return names, man
+
+    def test_legacy_settings_unchanged(self):
+        # 旧文件：没有 categories 字段 → 默认类全备 + 原 include_files / include_secrets
+        _w("data/backup_settings.json", {"auto": {"enabled": True, "time": "03:30", "include_files": True}, "armed_at": int(time.time())})
+        a = backup.settings()["auto"]
+        self.assertNotIn("categories", a)
+        self.assertNotIn("known", a)
+        self.assertEqual(backup.auto_categories(a), self.DEFAULTS + ["files"])
+        st, d = self.req("GET", "/api/backup/overview")
+        self.assertEqual(d["settings"]["auto_categories"], self.DEFAULTS + ["files"])
+        names, man = self._tick()
+        self.assertEqual(list(man["categories"]), self.DEFAULTS + ["files"])
+        self.assertTrue(man["include_files"])
+        self.assertFalse(man["include_secrets"])
+        self.assertIn("data/files/blobs/ac1", names)
+        self.assertNotIn("agent_tokens.json", names)
+        # 和改之前的调用方式生成的一样（同样的类别）
+        ref = _create(include_files=True)
+        self.assertEqual(list(_zip_names(_path(ref))[1]["categories"]), list(man["categories"]))
+        # 旧客户端只改两个勾：仍然是旧行为，不会凭空生成 categories
+        st, d = self.req("POST", "/api/backup/settings", {"auto": {"include_files": False, "include_secrets": True}})
+        self.assertEqual(st, 200, d)
+        self.assertNotIn("categories", d["settings"]["auto"])
+        self.assertEqual(backup.auto_categories(), self.DEFAULTS + ["secrets"])
+        self.assertNotIn("categories", _r("data/backup_settings.json")["auto"])
+
+    def test_subset_only_these(self):
+        st, d = self.req("POST", "/api/backup/settings", {"auto": {"enabled": True, "categories": ["countdown", "todos"]}})
+        self.assertEqual(st, 200, d)
+        a = d["settings"]["auto"]
+        self.assertEqual(a["categories"], ["todos", "countdown"])          # 按登记顺序
+        self.assertEqual((a["include_files"], a["include_secrets"]), (False, False))
+        f = _r("data/backup_settings.json")["auto"]
+        self.assertEqual(f["categories"], ["todos", "countdown"])
+        self.assertEqual(f["known"], backup.category_ids())
+        self.assertEqual(stat.S_IMODE(os.stat(backup._settings_file()).st_mode), 0o600)
+        st, ov = self.req("GET", "/api/backup/overview")
+        self.assertEqual(ov["settings"]["auto_categories"], ["todos", "countdown"])
+        names, man = self._tick()
+        self.assertEqual(list(man["categories"]), ["todos", "countdown"])
+        self.assertIn("todos.json", names)
+        self.assertIn("data/countdowns.json", names)
+        for rel in ("work_records.json", "workbench.json", "data/backup_settings.json", "agent_tokens.json", "data/files/blobs/ac1"):
+            self.assertNotIn(rel, names)
+        # 改别的字段不动已选类别
+        st, d = self.req("POST", "/api/backup/settings", {"auto": {"keep": 4}})
+        self.assertEqual(d["settings"]["auto"]["categories"], ["todos", "countdown"])
+
+    def test_files_and_secrets_via_categories(self):
+        st, d = self.req("POST", "/api/backup/settings", {"auto": {"categories": ["todos", "secrets", "files"], "include_secrets": False}})
+        self.assertEqual(st, 200, d)
+        a = d["settings"]["auto"]
+        self.assertEqual(a["categories"], ["todos", "files", "secrets"])   # categories 优先，两个勾跟着它
+        self.assertEqual((a["include_files"], a["include_secrets"]), (True, True))
+        names, man = self._tick()
+        self.assertIn("agent_tokens.json", names)
+        self.assertIn("data/files/blobs/ac1", names)
+        self.assertTrue(man["include_secrets"])
+        # 旧客户端只发 include_secrets=False：从已选类别里去掉密钥
+        st, d = self.req("POST", "/api/backup/settings", {"auto": {"include_secrets": False}})
+        self.assertEqual(d["settings"]["auto"]["categories"], ["todos", "files"])
+        self.assertFalse(d["settings"]["auto"]["include_secrets"])
+        # 手改文件让 include_* 和 categories 打架：按 categories
+        f = _r("data/backup_settings.json")
+        f["auto"]["include_secrets"] = True
+        _w("data/backup_settings.json", f)
+        self.assertFalse(backup.settings()["auto"]["include_secrets"])
+        # categories: null 回到旧行为
+        st, d = self.req("POST", "/api/backup/settings", {"auto": {"categories": None}})
+        self.assertEqual(st, 200, d)
+        self.assertNotIn("categories", d["settings"]["auto"])
+        self.assertNotIn("known", _r("data/backup_settings.json")["auto"])
+        self.assertEqual(backup.auto_categories(), self.DEFAULTS + ["files"])
+
+    def test_unknown_ids_dropped_and_validation(self):
+        st, d = self.req("POST", "/api/backup/settings", {"auto": {"categories": ["todos", "evil", "../auth.json", "TODOS", "todos"]}})
+        self.assertEqual(st, 200, d)
+        self.assertEqual(d["settings"]["auto"]["categories"], ["todos"])
+        for bad in ({"auto": {"categories": "todos"}}, {"auto": {"categories": [1, 2]}}, {"auto": {"categories": [{"id": "todos"}]}},
+                    {"auto": {"categories": ["x" * 65]}}, {"auto": {"categories": ["todos"] * 65}}):
+            st, d = self.req("POST", "/api/backup/settings", bad)
+            self.assertEqual(st, 400, bad)
+        self.assertEqual(backup.settings()["auto"]["categories"], ["todos"])   # 失败不改文件
+        # 文件里手写了未知 id：读的时候丢掉
+        f = _r("data/backup_settings.json")
+        f["auto"]["categories"] = ["evil", "countdown", 3]
+        f["auto"]["known"] = ["evil", "../x", 5] + backup.category_ids()
+        _w("data/backup_settings.json", f)
+        a = backup.settings()["auto"]
+        self.assertEqual(a["categories"], ["countdown"])
+        self.assertNotIn("../x", a["known"])
+        self.assertNotIn(5, a["known"])
+        self.assertEqual(backup.auto_categories(a), ["countdown"])
+
+    def test_none_checked_400(self):
+        for cats in ([], ["evil", "nope"]):
+            st, d = self.req("POST", "/api/backup/settings", {"auto": {"categories": cats}})
+            self.assertEqual(st, 400, cats)
+            self.assertIn("至少选一项", d["msg"])
+        self.assertFalse(os.path.exists(backup._settings_file()))
+        # 已选只有密钥，旧客户端再去掉密钥 → 也是全空
+        self.req("POST", "/api/backup/settings", {"auto": {"categories": ["secrets"]}})
+        st, d = self.req("POST", "/api/backup/settings", {"auto": {"include_secrets": False}})
+        self.assertEqual(st, 400)
+        self.assertIn("至少选一项", d["msg"])
+        self.assertEqual(backup.settings()["auto"]["categories"], ["secrets"])
+
+    def test_new_category_policy(self):
+        st, d = self.req("POST", "/api/backup/settings", {"auto": {"categories": ["todos"]}})
+        self.assertEqual(st, 200, d)
+        _w("data/ac_new.json", {"x": 1})
+        _w("data/ac_big.json", {"y": 2})
+        new = [{"id": "acnew", "label": "新类别", "unit": "项", "desc": "测试用新类别", "paths": ["data/ac_new.json"]},
+               {"id": "acbig", "label": "新大类", "unit": "项", "desc": "默认不备的新类别", "default": False, "paths": ["data/ac_big.json"]}]
+        old_cats, old_ids = backup.CATEGORIES, backup.CAT_IDS
+        backup.CATEGORIES = old_cats + new
+        backup.CAT_IDS = [c["id"] for c in backup.CATEGORIES]
+        try:
+            # 保存之后才登记的 default 类自动包含；新的非 default 类、当时没勾的旧类不包含
+            self.assertEqual(backup.auto_categories(), ["todos", "acnew"])
+            st, ov = self.req("GET", "/api/backup/overview")
+            self.assertEqual(ov["settings"]["auto_categories"], ["todos", "acnew"])
+            names, man = self._tick()
+            self.assertEqual(list(man["categories"]), ["todos", "acnew"])
+            self.assertIn("data/ac_new.json", names)
+            self.assertNotIn("data/ac_big.json", names)
+            # 用户再保存一次、不勾新类别：快照更新，之后不再自动加
+            st, d = self.req("POST", "/api/backup/settings", {"auto": {"categories": ["todos"]}})
+            self.assertIn("acnew", _r("data/backup_settings.json")["auto"]["known"])
+            self.assertEqual(backup.auto_categories(), ["todos"])
+            # 新类别 id 可以勾
+            st, d = self.req("POST", "/api/backup/settings", {"auto": {"categories": ["acbig"]}})
+            self.assertEqual(d["settings"]["auto"]["categories"], ["acbig"])
+        finally:
+            backup.CATEGORIES, backup.CAT_IDS = old_cats, old_ids
+        # 类别后来又没了：读时丢掉，只剩空 → tick 报错记录，不退回全备
+        self.assertEqual(backup.settings()["auto"]["categories"], [])
+        backup._save_state({})
+        armed = backup.settings()["armed_at"]
+        self.assertIsNone(backup.tick(armed + 2 * 86400))
+        self.assertIn("重新勾选", backup._load_state()["last_error"]["msg"])
+
+    def test_agent_list_shows_auto_categories(self):
+        self.req("POST", "/api/backup/settings", {"auto": {"categories": ["todos", "notes"]}})
+        code, out = caps.call("agent:muse", "backup.list", {})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["auto_categories"], ["todos", "notes"])
+
+    def test_js_es5_and_escaping(self):
+        with open(os.path.join(str(REPO_ROOT), "static", "backup.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertNotRegex(js, r"=>|\blet\b|\bconst\b|`", "ES5")
+        self.assertIn('data-ac="\' + W.escAttr(c.id)', js)
+        self.assertNotIn("+ c.id +", js)
+
+
 class BackupHttpTest(_Base):
     def setUp(self):
         _clear_backups()
@@ -719,10 +911,10 @@ class BackupHttpTest(_Base):
         self.assertEqual(st, 200)
         html = html.decode("utf-8") if isinstance(html, bytes) else html
         self.assertIn('id="bk-card"', html)
-        self.assertIn("/static/backup.js?v=20261202bk4", html)
-        self.assertIn("/static/backup.css?v=20261202bk4", html)
+        self.assertIn("/static/backup.js?v=20261204bk5", html)
+        self.assertIn("/static/backup.css?v=20261204bk5", html)
         for p in ("/static/backup.js", "/static/backup.css"):
-            st, body, _ = self.req("GET", p + "?v=20261202bk4", auth=False, xwb=False, raw=True)
+            st, body, _ = self.req("GET", p + "?v=20261204bk5", auth=False, xwb=False, raw=True)
             self.assertEqual(st, 200, p)
 
 
@@ -738,6 +930,8 @@ class BackupBrowserTest(_Base):
             self.br.close()
         finally:
             self.pw.stop()
+            if os.path.exists(backup._settings_file()):   # 用例中途失败也不把自动备份设置留给后面的用例
+                os.remove(backup._settings_file())
 
     def _page(self, w, h, mobile=False):
         ctx = self.br.new_context(viewport={"width": w, "height": h}, is_mobile=mobile, has_touch=mobile,
@@ -827,8 +1021,74 @@ class BackupBrowserTest(_Base):
         frame.wait_for_function("() => /每周三/.test(document.querySelector('#bk-card .bk-auto-t').textContent)")
         a = backup.settings()["auto"]
         self.assertEqual((a["freq"], a["weekday"], a["keep"]), ("weekly", 2, 5))
-        backup.save_settings({"auto": {"freq": "daily", "keep": 7}})
+        self._auto_cats(page, frame, w, h, mobile, tag)
+        backup.save_settings({"auto": {"freq": "daily", "keep": 7, "categories": None, "include_secrets": False}})
         self.assertFalse(errors, errors)
+
+    def _auto_cats(self, page, frame, w, h, mobile, tag):
+        """2026-12-04 自动备份自选类别：弹窗列出每个类别，勾选保存，卡片摘要跟着变。"""
+        frame.wait_for_function("() => !document.querySelector('.bk-modal.open')")
+        txt = frame.inner_text("#bk-card .bk-auto-t")
+        self.assertIn("备份 9/11 类", txt)                    # 旧设置：默认 9 类（快传、密钥不备）
+        self.assertNotIn("不备", txt)
+        frame.click("#bk-card [data-bk=auto]")
+        frame.wait_for_selector(".bk-modal.open input[data-ac=mindmap]")
+        page.wait_for_timeout(500)
+        ids = frame.eval_on_selector_all(".bk-box input[data-ac]", "els => els.map(function (e) { return [e.getAttribute('data-ac'), e.checked]; })")
+        self.assertEqual([i for i, _ in ids], backup.CAT_IDS)
+        self.assertEqual([i for i, c in ids if c], BackupAutoCatsTest.DEFAULTS)
+        self.assertFalse(frame.is_visible("#baSecWarn"))
+        self.assertIn("bk-sec", frame.get_attribute(".bk-box label:has(#baSec)", "class"))
+        frame.uncheck(".bk-box input[data-ac=chat]")
+        frame.uncheck(".bk-box input[data-ac=plugins]")
+        frame.check(".bk-box #baSec")
+        self.assertTrue(frame.is_visible("#baSecWarn"))
+        geo = frame.evaluate("""() => { var b=document.querySelector('.bk-box'), r=b.getBoundingClientRect();
+            return {sw:b.scrollWidth, cw:b.clientWidth, l:r.left, r:r.right, t:r.top, b:r.bottom, w:innerWidth, h:innerHeight,
+                    doc:document.documentElement.scrollWidth}; }""")
+        self.assertLessEqual(geo["sw"], geo["cw"] + 1, geo)
+        self.assertGreaterEqual(geo["l"], 0, geo)
+        self.assertLessEqual(geo["r"], geo["w"], geo)
+        self.assertGreaterEqual(geo["t"], 0, geo)
+        self.assertLessEqual(geo["b"], geo["h"], geo)
+        self.assertLessEqual(geo["doc"], geo["w"] + 1, geo)
+        frame.evaluate("() => { document.querySelector('.bk-box').scrollTop = 0; }")
+        page.wait_for_timeout(200)
+        page.screenshot(path="/tmp/bk-%s-autocats.png" % tag)
+        frame.locator(".bk-box [data-bk=save-auto]").scroll_into_view_if_needed()
+        if mobile:
+            bb = frame.evaluate("() => document.querySelector('.bk-box [data-bk=save-auto]').getBoundingClientRect().bottom")
+            self.assertLessEqual(bb, h - 60)
+        page.screenshot(path="/tmp/bk-%s-autocats-foot.png" % tag)
+        frame.click(".bk-box [data-bk=save-auto]")
+        frame.wait_for_function("() => /不备/.test(document.querySelector('#bk-card .bk-auto-t').textContent)")
+        a = backup.settings()["auto"]
+        self.assertEqual(a["categories"], ["mindmap", "todos", "countdown", "records", "notes", "agents", "settings", "secrets"])
+        self.assertTrue(a["include_secrets"])
+        txt = frame.inner_text("#bk-card .bk-auto-t")
+        self.assertIn("备份 8/11 类", txt)
+        self.assertIn("含密钥", txt)
+        self.assertIn("不备：聊天记录、插件", txt)
+        self.assertTrue(frame.evaluate("() => { var c=document.getElementById('bk-card'); return c.scrollWidth <= c.clientWidth + 1; }"))
+        frame.wait_for_function("() => !document.querySelector('.bk-modal.open')")
+        page.wait_for_timeout(700)
+        frame.locator("#bk-card .bk-auto").scroll_into_view_if_needed()
+        page.screenshot(path="/tmp/bk-%s-autocats-card.png" % tag)
+        # 重开：勾选状态读回；全不勾 → 「至少选一项」，不关弹窗、不改设置
+        frame.click("#bk-card [data-bk=auto]")
+        frame.wait_for_selector(".bk-modal.open input[data-ac=mindmap]")
+        page.wait_for_timeout(400)
+        self.assertFalse(frame.is_checked(".bk-box input[data-ac=chat]"))
+        self.assertTrue(frame.is_checked(".bk-box #baSec"))
+        self.assertTrue(frame.is_visible("#baSecWarn"))
+        for i in frame.query_selector_all(".bk-box input[data-ac]"):
+            i.uncheck()
+        frame.click(".bk-box [data-bk=save-auto]")
+        frame.wait_for_function("() => /至少选一项/.test(document.getElementById('baMsg').textContent)")
+        self.assertTrue(frame.is_visible(".bk-modal.open"))
+        self.assertEqual(backup.settings()["auto"]["categories"][-1], "secrets")
+        frame.click(".bk-box [data-bk=close]")
+        page.wait_for_timeout(500)
 
     def test_desktop(self):
         self._flow(1280, 860, False, "desktop")

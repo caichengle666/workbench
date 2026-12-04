@@ -94,7 +94,7 @@ WB_PASSWORD='你的口令' python3 app.py 18080
 | 在哪里 | 改什么 |
 |---|---|
 | 侧栏左下角「系统设置」 | 工作台名称、天气城市、和风天气密钥（可选）、快捷入口、状态监控、每早简报时间和接收的 Agent、音乐源、备份与恢复、Agent 总开关 |
-| 侧栏「插件」 | 启用 / 停用内置插件包，各插件的参数和密钥，手机底栏 / PC 侧栏放哪些入口，联动规则，我的插件 |
+| 侧栏「插件」 | 启用 / 停用内置插件包，安装扩展包，各插件的参数和密钥，手机底栏 / PC 侧栏放哪些入口，联动规则，我的插件 |
 | 运行数据目录里的 `workbench.json` | 上面这些设置的原始文件（第一次启动自动生成），也可以直接改；格式错了启动会明确报错并保留原文件 |
 | `wbcore/chat.py` 的 `CHAT_AGENTS` | 默认的 Agent 名单（也可以在 Agent 页里增删改） |
 
@@ -108,7 +108,7 @@ WB_PASSWORD='你的口令' python3 app.py 18080
 
 ## 写插件
 
-插件分两种：随仓库发布的内置插件包（`packs/`，可信代码），和「我的插件」（`plugins/`，用户或 Agent 写的，manifest + 可选的 `plugin.py` 和页面）。完整的开发指南（manifest、能力、事件、首页卡片、页面 SDK、Agent 写插件的流程）在 [`docs/PLUGIN_DEV.md`](docs/PLUGIN_DEV.md)，可以直接丢给 AI 让它照着写；示例插件在 `docs/examples/visit_log/`。
+插件分三种：随仓库发布的内置插件包（`packs/`，可信代码）；扩展包（写法和内置包一样，打成 zip 在「插件」页「安装扩展包」装到运行数据目录的 `packs_ext/`，适合只给自己部署用的整包功能，完整权限，只有用户能装）；和「我的插件」（`plugins/`，用户或 Agent 写的，manifest + 可选的 `plugin.py` 和页面）。完整的开发指南（manifest、能力、事件、首页卡片、页面 SDK、Agent 写插件的流程）在 [`docs/PLUGIN_DEV.md`](docs/PLUGIN_DEV.md)，可以直接丢给 AI 让它照着写；示例插件在 `docs/examples/visit_log/`，示例扩展包（含打包脚本）在 `docs/examples/ext-demo/`。
 
 开发者文档（架构、接口、约定）见 [`docs/DEVELOP.md`](docs/DEVELOP.md)。
 

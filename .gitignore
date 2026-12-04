@@ -43,6 +43,9 @@ data/
 workbench.json
 /plugins_draft/
 /plugins/
+# 扩展包运行态（装到状态目录；裸机部署时状态根 = 代码目录）和示例扩展包的打包输出（2026-12-04）
+/packs_ext/
+docs/examples/ext-demo/dist/
 
 # 头像、升级日志（实例数据）
 avatar-*.png

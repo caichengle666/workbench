@@ -1,0 +1,12 @@
+{
+ "_说明": "示例扩展包的打包模板：build.py 读它，补上 files（每个文件的大小和 sha256）、built_at、source 后写进 zip 的 bundle.json。格式见 docs/PLUGIN_DEV.md §21。",
+ "format": "wb-ext-bundle",
+ "format_version": 1,
+ "api_version": 1,
+ "name": "ext-demo",
+ "title": "示例扩展包",
+ "version": "1.0.0",
+ "desc": "演示扩展包怎么写：一个侧栏页面「示例扩展」、一张首页卡片、一个只读接口和一个 Agent 可读的能力，外加一个共享模块。",
+ "packs": ["ext_demo"],
+ "shared": ["ext_demo_common.py"]
+}

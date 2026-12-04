@@ -89,13 +89,24 @@ def state_path(*parts):
 INSTANCE_FILE = state_path("workbench.json")
 # 老部署识别与迁移样板不写在内核里：放在 packs/legacy_instance.json（marks：看到这些文件之一就算老部署；
 # env：这些环境变量有值也算；instance：要写进 workbench.json 的内容）。没有这个文件就只会生成通用版。
+# 部署方也可以把样板随自己的扩展包一起装（<状态根>/packs_ext/legacy_instance.json，WB_PACKS_EXT 可改目录）；
+# 两处都没有 = 通用版。只在没有 workbench.json 的第一次启动用一次。
+def legacy_seed_paths():
+    ext = os.environ.get("WB_PACKS_EXT", "").strip()
+    return (os.path.join(BASE, "packs", "legacy_instance.json"),
+            os.path.join(os.path.abspath(ext) if ext else state_path("packs_ext"), "legacy_instance.json"))
+
+
 def _legacy_seed():
-    try:
-        with open(os.path.join(BASE, "packs", "legacy_instance.json"), encoding="utf-8") as f:
-            d = json.load(f)
-        return d if isinstance(d, dict) and isinstance(d.get("instance"), dict) else None
-    except Exception:
-        return None
+    for p in legacy_seed_paths():
+        try:
+            with open(p, encoding="utf-8") as f:
+                d = json.load(f)
+        except Exception:
+            continue
+        if isinstance(d, dict) and isinstance(d.get("instance"), dict):
+            return d
+    return None
 
 
 # ---- 产品名（开源版暂用中性名；以后改名先改这里，其余要改的位置见 RELEASE_NOTES.md「改名清单」）----
