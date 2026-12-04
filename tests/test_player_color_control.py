@@ -292,7 +292,9 @@ class PlayerCoverDiscStaticTest(unittest.TestCase):
         self.assertIn("--wbp-lib-shift", css)
         for needle in ("--wbp-lib-shift", "--wbp-lib-cut", "LIB_EDGE=4", "'transitionend'", "'listadd'"):
             self.assertIn(needle, js, needle)
-        self.assertRegex(shell, r"wbp-player\.css\?v=20261203tc1")
+        self.assertRegex(shell, r"wbp-player\.css\?v=20261204ps2")
+        css = (REPO_ROOT / "static" / "wbp-player.css").read_text(encoding="utf-8")
+        self.assertNotIn("appearance:base-select", css)   # 2026-12-04：播放器下拉改由全站 WBC 下拉列表接管
         self.assertRegex(shell, r"wbp-player\.js\?v=20261203p")
 
 

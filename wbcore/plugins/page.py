@@ -174,7 +174,7 @@ function tabs(el,items,cur,pick){if(typeof el==="string")el=document.querySelect
 /* 交给 Agent（平台通用弹窗，2026-11-27）：WB.askAgent({objects:[{type,id,name,summary}], text, templates:[[名,指令]], title})
    → Promise<{ok,conv,msg_id,objects,agent_name} | null(取消)>。弹窗开在工作台页面上（同源 parent 的 WBHandoff），
    拿不到时在本页加载 /static/wb-handoff.js；草稿预览（沙箱、无登录态）里直接拒绝。插件 id 自动带上。 */
-var HV="20261202h5",CV="20261203lv3";
+var HV="20261202h5",CV="20261204sel2";
 function askAgent(o){o=o||{};if(pre)return Promise.reject(new Error("草稿预览里不能交给 Agent，启用后再试"));
  var opts={plugin:id,objects:o.objects||[],text:o.text||"",templates:o.templates||[],title:o.title||"",agent:o.agent||"",onDone:o.onDone};
  var P=null;try{if(parent&&parent!==window&&parent.WBHandoff)P=parent.WBHandoff}catch(e){}

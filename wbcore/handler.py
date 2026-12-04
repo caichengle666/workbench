@@ -933,6 +933,16 @@ class Handler(BaseHTTPRequestHandler):
                 pass
             self.send_json({"ok": True}); return
 
+    def _chat_reply_to(self, conv, payload):
+        """引用回复（2026-12-04）：/api/chat/send、/api/chat/upload 的可选 reply_to。
+        返回 (消息号或 0, None) 或 (0, 400 的 JSON)。不是正整数 → 400 bad reply_to；本会话里没有这条（被删了 / 别的会话的）→ 400 code=reply_gone。"""
+        rid = chat_reply_arg(payload.get("reply_to"))
+        if rid is None:
+            return 0, {"ok": False, "msg": "bad reply_to", "code": "bad_reply_to"}
+        if rid and chat_find(conv, rid) is None:
+            return 0, {"ok": False, "msg": "要回复的那条消息不在了（可能已被删除），取消引用后再发", "code": "reply_gone"}
+        return rid, None
+
     def _chat_group_save(self, u, raw):
         """/api/chat/group/save|delete；调用方持有 AGENT_ADMIN_LOCK。"""
         if self.headers.get("X-WB") != "1":
@@ -1394,7 +1404,13 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"ok": False, "msg": "unknown agent"}, 400); return
                 if not text or len(text) > 2000:
                     self.send_json({"ok": False, "msg": "empty or too long"}, 400); return
-                nid = chat_append(agent, "user", text, meta=group_route_user(agent, text) if agent.startswith("g-") else None)
+                rid, rerr = self._chat_reply_to(agent, payload)
+                if rerr:
+                    self.send_json(rerr, 400); return
+                meta = group_route_user(agent, text) if agent.startswith("g-") else None
+                if rid:
+                    meta = dict(meta or {}, reply_to=rid)
+                nid = chat_append(agent, "user", text, meta=meta)
                 self.send_json({"ok": True, "id": nid}); return
             if u.path == "/api/chat/typing":
                 try:
@@ -1448,7 +1464,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not chat_conv_ok(agent):
                     self.send_json({"ok": False, "msg": "unknown agent"}, 400); return
                 utext = str(payload.get("text") or "").strip()[:2000]
+                rid, rerr = self._chat_reply_to(agent, payload)
+                if rerr:   # 先查引用再存文件：引用不对不留下孤儿文件
+                    self.send_json(rerr, 400); return
                 gmeta = group_route_user(agent, str(payload.get("route") or utext)) if agent.startswith("g-") else None
+                if rid:
+                    gmeta = dict(gmeta or {}, reply_to=rid)
                 filename = os.path.basename(str(payload.get("filename") or payload.get("name") or "file"))[:80] or "file"
                 mime = (payload.get("mime") or "").strip()
                 data = payload.get("data", "") or ""
@@ -1902,7 +1923,7 @@ from wbcore.auth import (DEFAULT_PASSWORD, _write_private, check_password, drop_
 from wbcore.background import BG_DIR, get_bing_list
 from wbcore.chat import (AGENT_ADMIN_LOCK, AGENT_ID_RE, AGENT_TOKENS_FILE, AGENT_TOKENS_LOCK, AgentRenameError, CHAT_AGENTS, CHAT_HUB, GROUP_ALL, _agent_live_add,
     agent_from_token, agent_heartbeat, agent_tokens, agent_unreplied, agents_save, chat_append, chat_card_done, chat_card_get, chat_conv_ok,
-    chat_delete_msgs, chat_history_path, chat_load, chat_read_state, chat_set_read, chat_set_typing,
+    chat_delete_msgs, chat_find, chat_history_path, chat_load, chat_reply_arg, chat_read_state, chat_set_read, chat_set_typing,
     chat_stream_state, chat_typing_state, group_lead, group_route_user, group_typing_state, groups_load, rename_agent, rename_agent_data,
     groups_save)
 from wbcore.config import BASE, STATE_DIR, UA, _read_secret, instance_update, notify_agent

@@ -122,13 +122,13 @@ def bg_parts():
 def player_widget_html():
     # APlayer 复用博客脚本；音源均为通过登录保护的同源代理。
     return ('<link rel="stylesheet" href="/static/APlayer.min.css?v=1.10.1">'
-            '<link rel="stylesheet" href="/static/wbp-player.css?v=20261203tc1">'
+            '<link rel="stylesheet" href="/static/wbp-player.css?v=20261204ps2">'
             '<div id="wbpAplayer"></div>'
             '<script src="/static/APlayer.min.js?v=1.10.1"></script>'
             '<script src="/static/wbp-player.js?v=20261203p"></script>')
 
 
-PLAYER_CSS = ("/static/APlayer.min.css?v=1.10.1", "/static/wbp-player.css?v=20261203tc1")
+PLAYER_CSS = ("/static/APlayer.min.css?v=1.10.1", "/static/wbp-player.css?v=20261204ps2")
 PLAYER_JS = ("/static/APlayer.min.js?v=1.10.1", "/static/wbp-player.js?v=20261203p")
 
 

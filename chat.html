@@ -153,6 +153,41 @@ html.glass .dlg :is(input[type=text],input[type=number],select,label){background
 .zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:10}
 .zoom img{max-width:95vw;max-height:95vh;transition:transform .18s ease-out,box-shadow .18s;will-change:transform}
 .zoom.tilt img{box-shadow:0 30px 80px rgba(0,0,0,.55)}
+/* 引用回复（2026-12-04）：气泡顶部的引用块、输入框上方的引用条；消息操作卡片见下 */
+.qt{display:block;margin:0 0 6px;padding:3px 8px 4px;border-left:3px solid var(--me);border-radius:4px;background:rgba(0,0,0,.06);font-size:12px;line-height:1.45;white-space:normal;cursor:pointer;min-width:0;max-width:100%}
+[data-theme=dark] .qt{background:rgba(255,255,255,.08)}
+.row.me .qt{border-left-color:rgba(0,0,0,.38);background:rgba(0,0,0,.07)}
+.qt b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qt span{display:block;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;max-height:2.9em}
+.qt.gone{cursor:default}.qt.gone span{font-style:italic}
+.qt:hover b{text-decoration:underline}.qt.gone:hover b{text-decoration:none}
+.rbar{display:none;align-items:center;gap:8px;padding:7px 10px 7px 12px;background:var(--card);border-top:1px solid var(--line)}
+.rbar.on{display:flex}
+.rbar .rb-t{flex:1;min-width:0;border-left:3px solid var(--me);padding-left:8px;font-size:12px;line-height:1.5;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rbar .rb-t b{color:var(--ink);font-weight:600;margin-right:6px}
+.rbar .rb-x{flex:none;width:26px;height:26px;border:1px solid var(--line);border-radius:50%;background:var(--card2);color:var(--mute);font-size:15px;line-height:1;padding:0;cursor:pointer}
+.rbar .rb-x:hover{color:var(--me);border-color:var(--me)}
+/* 消息操作卡片（2026-12-04 二改）：点气泡 / 右键 / 手机长按，贴在气泡旁的毛玻璃小卡片「复制 / 回复」 */
+.wcard{position:relative}
+@media (hover:hover) and (pointer:fine){.msgs:not(.sel) .row .bub,.msgs:not(.sel) .sys span,.msgs:not(.sel) .wcard{cursor:pointer}.msgs:not(.sel) .bub a,.msgs:not(.sel) .bub img,.msgs:not(.sel) .wcard button{cursor:pointer}}
+.rpmenu{position:fixed;z-index:12;display:none;width:180px;padding:0;overflow:hidden;border-radius:14px;color:#1e293b;background:rgba(255,255,255,.8);border:1px solid rgba(15,23,42,.08);
+  -webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 12px 32px rgba(15,23,42,.18),0 2px 6px rgba(15,23,42,.08);transform-origin:top left}
+[data-theme=dark] .rpmenu{color:#f1f5f9;background:rgba(40,40,48,.85);border-color:rgba(255,255,255,.1);box-shadow:0 14px 36px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.3)}
+.rpmenu.on{display:block;animation:rpIn .14s cubic-bezier(.2,.8,.2,1)}
+@keyframes rpIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.rpmenu.on{animation:none}}
+.rpmenu button{display:flex;align-items:center;gap:12px;width:100%;height:44px;border:0;border-radius:0;background:none;color:inherit;font:inherit;font-size:14px;line-height:1;text-align:left;padding:0 16px;cursor:pointer;outline:none}
+.rpmenu button+button{border-top:1px solid rgba(15,23,42,.09)}
+[data-theme=dark] .rpmenu button+button{border-top-color:rgba(255,255,255,.1)}
+.rpmenu button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+.rpmenu button:hover{background:rgba(15,23,42,.06)}[data-theme=dark] .rpmenu button:hover{background:rgba(255,255,255,.08)}
+.rpmenu button:focus-visible{background:rgba(15,118,110,.12);box-shadow:inset 0 0 0 2px #0f766e}
+[data-theme=dark] .rpmenu button:focus-visible{background:rgba(20,184,166,.16);box-shadow:inset 0 0 0 2px #2dd4bf}
+.ctoast{position:fixed;left:50%;bottom:96px;z-index:13;transform:translate(-50%,8px);opacity:0;pointer-events:none;padding:8px 16px;border-radius:999px;font-size:13px;color:#fff;background:rgba(30,30,36,.82);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 6px 18px rgba(0,0,0,.2);transition:opacity .18s,transform .18s}
+.ctoast.on{opacity:1;transform:translate(-50%,0)}
+[data-theme=dark] .ctoast{background:rgba(236,236,240,.9);color:#111}
+@media (hover:none){.msgs [data-id]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
 @media (max-width:760px){
   .side{width:100%}.main{display:none}
   .app.open .side{display:none}.app.open .main{display:flex}
@@ -191,6 +226,7 @@ html.glass .dlg :is(input[type=text],input[type=number],select,label){background
     <div class="msgs" id="msgs"><div class="empty">左边选一个 Agent 开始聊</div></div>
     <div class="typing" id="typing"></div>
     <div class="chips" id="chips"></div>
+    <div class="rbar" id="rbar"><div class="rb-t" id="rbT"></div><button class="rb-x" id="rbX" title="取消引用（Esc）" aria-label="取消引用">×</button></div>
     <div class="tray" id="tray"></div>
     <div class="bar">
       <button class="att" id="attBtn" title="发图片/文件"><svg viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg></button>
@@ -201,6 +237,8 @@ html.glass .dlg :is(input[type=text],input[type=number],select,label){background
     <div class="selbar" id="selbar"><span id="selN">点消息勾选</span><button class="clr" id="selClr">清空全部</button><button class="del" id="selDel" disabled>删除</button><button id="selX">完成</button></div>
   </section>
 </div>
+<div class="rpmenu" id="rpmenu" role="menu" aria-label="消息操作"><button type="button" data-op="copy" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M15 9V6.2A2.2 2.2 0 0 0 12.8 4H6.2A2.2 2.2 0 0 0 4 6.2v6.6A2.2 2.2 0 0 0 6.2 15H9"/></svg><span>复制</span></button><button type="button" data-op="reply" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v4"/></svg><span>回复</span></button></div>
+<div class="ctoast" id="ctoast" role="status" aria-live="polite"></div>
 <div class="drop" id="drop">松手放进待发区</div>
 <div class="zoom" id="zoom"><img id="zoomImg" alt=""></div>
 <div class="mask" id="mask"><div class="dlg wb-solid">
@@ -242,6 +280,11 @@ const fmtT=ts=>{const d=new Date(ts*1000);return String(d.getHours()).padStart(2
 const fmtD=ts=>{const d=new Date(ts*1000);return (d.getMonth()+1)+'月'+d.getDate()+'日'};
 const fmtFull=ts=>{const d=new Date(ts*1000);return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 '+fmtT(ts)};
 const fmtSize=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+// 引用回复（2026-12-04）：被引用的人怎么叫、一行摘要（和后端 chat_quote_text 同一套：卡片用标题，[图片]、[文件] 文件名，≤120 字）
+const qWho=f=>f==='user'?'我':(f==='工作台'?'工作台':aName(f||'?'));
+const qSum=m=>{let t=(m.card&&m.card.title)?String(m.card.title):String(m.text||'');if(!(m.card&&m.card.title)&&m.from==='工作台')t=t.replace(/^【工作台】/,'');
+  t=t.replace(/\s+/g,' ').trim();const h=m.image?'[图片]':(m.file?('[文件] '+String(m.file.name||'').replace(/\s+/g,' ')).trim():'');
+  let o=h?(h+' '+t).trim():t;if(o.length>120)o=o.slice(0,119)+'…';return o};
 async function api(path,body){
   const opt=body?{method:'POST',headers:{'Content-Type':'application/json','X-WB':'1'},body:JSON.stringify(body),credentials:'same-origin'}:{credentials:'same-origin'};
   const r=await fetch(path,opt);
@@ -270,6 +313,7 @@ function renderMsgs(){
   const list=msgs[cur]||[];let html='',lastTs=0;const grp=isG(cur),g=gOf(cur);
   const ra=(reads[cur]||{}).agent||0;
   const ava=(id)=>{const a=agents.find(x=>x.id===id);const ini=a?a.initial:(id==='工作台'?'台':(id||'?').slice(0,1));return `<div class="ava"><span>${esc(ini)}</span>${a&&a.img?`<img src="${esc(a.img)}" alt="" onerror="this.remove()">`:''}</div>`};
+  const have=new Set(list.map(x=>x.id));
   for(const m of list){
     if(!lastTs||m.ts-lastTs>300){html+=`<div class="day"><span>${fmtFull(m.ts)}</span></div>`}
     lastTs=m.ts;
@@ -279,6 +323,9 @@ function renderMsgs(){
       (c.done?`<div class="wc-d">✓ ${esc(c.done)} · ${fmtT(m.ts)}</div>`:`<div class="wc-b">${(c.buttons||[]).map(b=>`<button class="${esc(b[2]||'')}" data-card="${esc(b[0])}">${esc(b[1])}</button>`).join('')}</div>`)+
       (cardErr[m.id]?`<div class="wc-e">${esc(cardErr[m.id])}</div>`:'')+`</div>`;continue}
     if(m.from==='工作台'&&(grp||(m.text||'').length<=120)){html+=`<div class="sys" data-id="${m.id}">${ck}<span>${esc((m.text||'').replace(/^【工作台】/,''))}</span></div>`;continue}
+    let qt='';
+    if(m.reply_to&&m.quote){const q=m.quote,gone=!have.has(m.reply_to);
+      qt=`<span class="qt${gone?' gone':''}" data-q="${+m.reply_to||0}" title="${gone?'原消息已删除':'点一下跳到原消息'}"><b>${esc(qWho(q.from))}</b><span>${gone?'原消息已删除':esc(q.text||'')}</span></span>`}
     if(m.image)body+=`<img src="${esc(m.image)}" alt="图片" data-zoom>`;
     if(m.file)body+=`<a href="${esc(m.file.url)}" target="_blank" rel="noopener">📄 ${esc(m.file.name)}</a> <small>${m.file.size?fmtSize(m.file.size):''}</small>`;
     if(m.text)body+=(body?'<br>':'')+(grp?linkify(m.text).replace(/@([^\s@，,：:。！!？?]+)/g,'<span class="at">@$1</span>'):linkify(m.text));
@@ -287,7 +334,7 @@ function renderMsgs(){
     else if(me)tip=m.id<=ra?'已读':'未读';
     tip=fmtT(m.ts)+(tip?' · '+tip:'');
     const a=agents.find(x=>x.id===m.from);
-    html+=`<div class="row${me?' me':''}" data-id="${m.id}">${ck}${me?'<div class="ava me">我</div>':ava(m.from)}<div class="col">${grp&&!me?`<div class="who">${esc(a?a.name:m.from)}</div>`:''}<div class="bub">${body}</div>${tip?`<div class="meta">${tip}</div>`:''}</div></div>`;
+    html+=`<div class="row${me?' me':''}" data-id="${m.id}">${ck}${me?'<div class="ava me">我</div>':ava(m.from)}<div class="col">${grp&&!me?`<div class="who">${esc(a?a.name:m.from)}</div>`:''}<div class="bub">${qt}${body}</div>${tip?`<div class="meta">${tip}</div>`:''}</div></div>`;
   }
   const s=streams[cur];
   if(s&&s.text)html+=`<div class="row stream">${ava(cur)}<div class="col"><div class="bub">${linkify(s.text)}▍</div><div class="meta">正在输入…</div></div></div>`;
@@ -350,7 +397,7 @@ $('gdel').onclick=async()=>{const g=gOf(editing);if(!g||!confirm('删除群「'+
   const r=await api('/api/chat/group/delete',{id:g.id});if(!r.ok){alert(r.msg||'删除失败');return}
   popOut($('mask'),document.querySelector('#mask .dlg'));cur='';localStorage.removeItem('chat.agent');await refreshAgents();if(cur)open(cur)};
 $('gset').onclick=()=>{const g=gOf(cur);if(g)dlg(g)};
-function setSel(on){selMode=on;sel.clear();$('msgs').classList.toggle('sel',on);$('selbar').style.display=on?'flex':'none';document.querySelector('.bar').style.display=on?'none':'flex';$('chips').style.display=!on&&gOf(cur)?'flex':'none';$('mngT').textContent=on?'退出管理':'管理记录';$('mng').classList.toggle('on',on);updSel();renderMsgs()}
+function setSel(on){selMode=on;sel.clear();if(on){clearReply();hideRpMenu()}$('msgs').classList.toggle('sel',on);$('selbar').style.display=on?'flex':'none';document.querySelector('.bar').style.display=on?'none':'flex';$('chips').style.display=!on&&gOf(cur)?'flex':'none';$('mngT').textContent=on?'退出管理':'管理记录';$('mng').classList.toggle('on',on);updSel();renderMsgs()}
 function updSel(){$('selN').textContent=sel.size?'已选 '+sel.size+' 条':'点消息勾选';$('selDel').disabled=!sel.size}
 $('mng').onclick=()=>setSel(!selMode);$('selX').onclick=()=>setSel(false);
 $('msgs').addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-card]');if(!b||selMode)return;
@@ -366,6 +413,7 @@ $('msgs').addEventListener('click',e=>{if(!selMode)return;const r=e.target.close
   const id=+r.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);const c=r.querySelector('.ck');if(c)c.checked=sel.has(id);updSel()},true);
 function dropMsgs(conv,ids,all){if(all)msgs[conv]=[];else{const s2=new Set(ids);msgs[conv]=(msgs[conv]||[]).filter(m=>!s2.has(m.id))}
   const a=agents.find(x=>x.id===conv)||gOf(conv);if(a){const l=(msgs[conv]||[]).slice(-1)[0];if(isG(conv))Object.assign(a,lastOf(conv));else Object.assign(a,{time:l?fmtT(l.ts):'',lastText:l?((l.text||'').slice(0,40)||(l.image?'[图片]':'[文件]')):''})}
+  if(conv===cur&&replyTo&&(all||(ids||[]).indexOf(replyTo.id)>=0))clearReply();
   if(conv===cur){ids&&ids.forEach(i=>sel.delete(i));if(all)sel.clear();updSel();renderMsgs()}renderAgents()}
 $('selDel').onclick=async()=>{if(!sel.size)return;if(!confirm('删除选中的 '+sel.size+' 条消息？删了找不回来。'))return;const ids=[...sel];
   const r=await api('/api/chat/delete',{agent:cur,ids});if(!r.ok){alert('删除失败：'+(r.msg||''));return}dropMsgs(cur,ids,false)};
@@ -384,7 +432,7 @@ async function load(aid){
   if(r.ok){msgs[aid]=r.messages;reads[aid]=r.read}
 }
 async function open(aid){
-  if(selMode)setSel(false);cur=aid;localStorage.setItem('chat.agent',aid);$('app').classList.add('open');
+  if(selMode)setSel(false);if(aid!==cur)clearReply();hideRpMenu();cur=aid;localStorage.setItem('chat.agent',aid);$('app').classList.add('open');
   renderAgents();renderHead();renderMsgs.force=true;
   await load(aid);renderMsgs.force=true;renderMsgs();renderAgents();markRead();$('input').focus();
 }
@@ -412,16 +460,20 @@ function upload(file){
 const readURL=f=>new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=no;fr.readAsDataURL(f)});
 async function send(){
   const t=$('input').value.trim();if((!t&&!pend.length)||!cur)return;
+  const rid=replyTo&&replyTo.conv===cur?replyTo.id:0;
+  if(rid&&!(msgs[cur]||[]).some(x=>x.id===rid)){alert('要回复的那条消息不在了（可能已被删除），已取消引用');clearReply();return}
   $('sendBtn').disabled=true;
   try{
     const list=pend.slice();
     for(let i=0;i<list.length;i++){
       const f=list[i].file,last=i===list.length-1;
-      const r=await api('/api/chat/upload',{agent:cur,filename:f.name||'paste.png',mime:f.type,data:await readURL(f),text:last?t:'',route:t});
+      const body={agent:cur,filename:f.name||'paste.png',mime:f.type,data:await readURL(f),text:last?t:'',route:t};if(last&&rid)body.reply_to=rid;
+      const r=await api('/api/chat/upload',body);
       if(!r.ok){alert('上传失败：'+(r.msg||''));return}
       pend.splice(pend.indexOf(list[i]),1);if(list[i].img)URL.revokeObjectURL(list[i].img);renderTray();
     }
-    if(!list.length){const r=await api('/api/chat/send',{agent:cur,text:t});if(!r.ok){alert('发送失败：'+(r.msg||''));return}}
+    if(!list.length){const body={agent:cur,text:t};if(rid)body.reply_to=rid;const r=await api('/api/chat/send',body);if(!r.ok){alert('发送失败：'+(r.msg||''));return}}
+    if(rid)clearReply();
     $('input').value='';autoGrow();typingSent=0;await load(cur);renderMsgs.force=true;renderMsgs();renderAgents()
   }catch(e){alert('发送失败')}finally{$('sendBtn').disabled=false}
 }
@@ -431,6 +483,95 @@ $('input').addEventListener('input',()=>{if(!cur||!$('input').value.trim())retur
 function autoGrow(){const t=$('input');t.style.height='auto';t.style.height=Math.min(160,t.scrollHeight)+'px'}
 $('input').addEventListener('input',autoGrow);
 $('input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
+// ---- 引用回复（2026-12-04）----
+// 消息操作卡片里点「回复」（见下）；引用条在输入框上方，× 或 Esc 取消，切换会话清掉；
+// 发送时 /api/chat/send、/api/chat/upload（多个附件时只给最后一条）带 reply_to；点气泡里的引用块跳到原消息并高亮。
+let replyTo=null;
+const findMsg=id=>(msgs[cur]||[]).find(x=>x.id===id);
+function startReply(id){const m=findMsg(id);if(!m||selMode)return;hideRpMenu();
+  replyTo={conv:cur,id:id,from:m.from};
+  $('rbT').innerHTML=`<b>回复 ${esc(qWho(m.from))}</b>${esc(qSum(m)||' ')}`;$('rbT').title=qSum(m);
+  $('rbar').classList.add('on');$('input').focus()}
+function clearReply(){replyTo=null;const b=$('rbar');if(b){b.classList.remove('on');$('rbT').innerHTML=''}}
+$('rbX').onclick=()=>{clearReply();$('input').focus()};
+$('input').addEventListener('keydown',e=>{if(e.key==='Escape'&&replyTo&&!e.isComposing){e.preventDefault();clearReply()}});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('rpmenu').classList.contains('on')){hideRpMenu();return}
+  if(replyTo&&e.target!==$('input')&&$('mask').style.display!=='flex'&&$('zoom').style.display!=='flex')clearReply()});
+function jumpTo(id){const box=$('msgs'),el=box.querySelector('[data-id="'+id+'"]');if(!el)return;
+  box.querySelectorAll('.hit').forEach(x=>x.classList.remove('hit'));
+  el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.add('hit');window.__hitId=id;clearTimeout(jumpTo.t);
+  jumpTo.t=setTimeout(()=>{window.__hitId=0;box.querySelectorAll('.hit').forEach(x=>x.classList.remove('hit'))},2600)}
+$('msgs').addEventListener('click',e=>{if(selMode||!e.target.closest)return;
+  const q=e.target.closest('.qt');if(q&&!q.classList.contains('gone')){e.preventDefault();jumpTo(+q.dataset.q)}});
+// ---- 消息操作卡片（2026-12-04 二改，替换悬停圆形「回复」按钮和旧长按菜单）----
+// 桌面：点气泡（不在链接 / 图片 / 按钮 / 引用块上、没有选中文字）或右键消息 → 气泡旁弹「复制 / 回复」毛玻璃小卡片；
+// 手机：长按 500ms（挪动 >10px 取消）弹同一张。点外面、Esc、滚动、切会话、进管理模式关；卡片里 ↑↓ 移动、回车执行。
+const RP_SKIP='a,img,video,audio,button,input,textarea,select,.qt,[data-card],[data-zoom]',RP_SKIP_HOLD='a,video,audio,button,input,textarea,select,.qt,[data-card]';
+let rpAnchor=null,rpFocusBack=null,rpPtr='mouse',rpSkipId=0;
+// hold=true（长按、右键）：图片上也弹（纯图片消息只有这一块能按）；单击图片照旧放大
+function rpTarget(t,hold){if(!t||!t.closest)return null;const box=t.closest('[data-id]');if(!box||!$('msgs').contains(box))return null;
+  if(t.closest(hold?RP_SKIP_HOLD:RP_SKIP))return null;
+  const anc=box.classList.contains('row')?t.closest('.bub'):(box.classList.contains('sys')?t.closest('.sys>span'):box);
+  return anc&&box.contains(anc)?{id:+box.dataset.id,el:anc,me:box.classList.contains('me')}:null}
+function hasSel(){const s=window.getSelection&&getSelection();return !!(s&&!s.isCollapsed&&String(s).trim())}
+function hideRpMenu(){const m=$('rpmenu');if(!m||!m.classList.contains('on'))return;m.classList.remove('on');rpAnchor=null;
+  if(m.contains(document.activeElement)){const f=rpFocusBack;rpFocusBack=null;if(f&&f.focus&&document.contains(f))try{f.focus({preventScroll:true})}catch(_){}else document.activeElement.blur()}}
+function rpItems(){return [...$('rpmenu').querySelectorAll('button')].filter(b=>b.style.display!=='none')}
+// 贴着气泡放：Agent / 工作台消息放气泡右侧（顶对齐），我的消息放左侧；放不下翻到另一侧，再不行放上下，最后夹在可视区里
+function rpPlace(){const m=$('rpmenu'),a=rpAnchor;if(!a||!a.el.isConnected){hideRpMenu();return}
+  const r=a.el.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight,W=innerWidth,H=innerHeight,G=8,P=8;
+  const fitR=r.right+G+w<=W-P,fitL=r.left-G-w>=P;let x,y=r.top,o;
+  if(!a.me&&fitR){x=r.right+G;o='top left'}else if(a.me&&fitL){x=r.left-G-w;o='top right'}
+  else if(fitR){x=r.right+G;o='top left'}else if(fitL){x=r.left-G-w;o='top right'}
+  else{x=a.me?r.right-w:r.left;y=r.bottom+G;o=(a.me?'top right':'top left');if(y+h>H-P){y=r.top-G-h;o=o.replace('top','bottom')}}
+  x=Math.max(P,Math.min(x,W-w-P));y=Math.max(P,Math.min(y,H-h-P));
+  m.style.left=Math.round(x)+'px';m.style.top=Math.round(y)+'px';m.style.transformOrigin=o}
+function copyOf(m){const strip=t=>String(t||'').replace(/^【[^】]*】/,'').trim();
+  if(m.card){const t=strip(m.text);return [m.card.title||'',t].filter(Boolean).join('\n')}
+  if(m.from==='工作台')return strip(m.text);
+  if(m.file)return [String(m.file.name||''),String(m.text||'')].filter(Boolean).join('\n');   // 文件：文件名（有随附文字下一行带上）
+  if(m.text)return String(m.text);                                                         // 图片：有随附文字复制文字，没有复制图片地址
+  if(m.image){try{return new URL(m.image,location.href).href}catch(_){return String(m.image)}}
+  return ''}
+function rpMenu(id,anchorEl,me,kb){const m=$('rpmenu'),msg=findMsg(id);if(!msg||selMode||!anchorEl)return;
+  if(!m.contains(document.activeElement))rpFocusBack=document.activeElement;
+  m.dataset.id=id;rpAnchor={id:id,el:anchorEl,me:!!me,st:$('msgs').scrollTop};
+  m.querySelector('[data-op=copy]').style.display=copyOf(msg)?'flex':'none';
+  m.classList.remove('on');void m.offsetWidth;m.classList.add('on');rpPlace();
+  const first=rpItems()[0];if(first)try{first.focus({preventScroll:true,focusVisible:!!kb})}catch(_){first.focus()}}
+let toastT=0;
+function toast(t){const el=$('ctoast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),1600)}
+function copyText(t){const ok=()=>toast('已复制'),bad=()=>toast('复制失败，请手动选中复制');
+  function fallback(){const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+    document.body.appendChild(a);a.select();let r=false;try{r=document.execCommand('copy')}catch(e){}a.remove();r?ok():bad()}
+  if(navigator.clipboard&&navigator.clipboard.writeText&&window.isSecureContext){navigator.clipboard.writeText(t).then(ok,fallback);return}fallback()}
+$('rpmenu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=+$('rpmenu').dataset.id,m=findMsg(id);hideRpMenu();if(!m)return;
+  if(b.dataset.op==='reply')startReply(id);else{const t=copyOf(m);if(t)copyText(t)}});
+$('rpmenu').addEventListener('keydown',e=>{const it=rpItems();if(!it.length)return;const i=it.indexOf(document.activeElement);
+  const go=n=>{e.preventDefault();it[(n+it.length)%it.length].focus()};
+  if(e.key==='ArrowDown')go(i+1);else if(e.key==='ArrowUp')go(i<0?it.length-1:i-1);else if(e.key==='Home')go(0);else if(e.key==='End')go(it.length-1);
+  else if(e.key==='Tab'){e.preventDefault();hideRpMenu()}
+  else if((e.key==='Enter'||e.key===' ')&&i>=0){e.preventDefault();it[i].click()}});
+$('rpmenu').addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('pointerdown',e=>{rpPtr=e.pointerType||'mouse';rpSkipId=0;const m=$('rpmenu');if(!m.classList.contains('on')||e.target.closest('#rpmenu'))return;
+  const t=rpTarget(e.target);if(t&&rpAnchor&&t.id===rpAnchor.id&&e.button===0)rpSkipId=t.id;   // 再点同一个气泡 = 关掉
+  hideRpMenu()},true);
+$('msgs').addEventListener('click',e=>{if(selMode||e.defaultPrevented||rpPtr==='touch')return;const t=rpTarget(e.target);if(!t)return;
+  if(rpSkipId===t.id){rpSkipId=0;return}if(hasSel())return;rpMenu(t.id,t.el,t.me,e.detail===0)});
+// 滚动关闭：只看打开后真的挪动了（>4px）——浏览器把打开前那次滚动的 scroll 事件晚一帧才派发，不能拿它关掉刚弹的卡片
+$('msgs').addEventListener('scroll',()=>{if(rpAnchor&&Math.abs($('msgs').scrollTop-rpAnchor.st)>4)hideRpMenu()},{passive:true});
+addEventListener('resize',hideRpMenu);addEventListener('blur',hideRpMenu);
+// 手机长按（500ms，手指挪动超过 10px 不算）
+let lpT=0,lpX=0,lpY=0,lpAt=0;
+$('msgs').addEventListener('touchstart',e=>{clearTimeout(lpT);lpT=0;if(selMode||e.touches.length!==1)return;
+  const t=rpTarget(e.target,true);if(!t)return;
+  lpX=e.touches[0].clientX;lpY=e.touches[0].clientY;
+  lpT=setTimeout(()=>{lpT=0;lpAt=Date.now();if(navigator.vibrate)try{navigator.vibrate(10)}catch(_){}rpMenu(t.id,t.el,t.me)},500)},{passive:true});
+$('msgs').addEventListener('touchmove',e=>{if(!lpT)return;const t=e.touches[0];if(Math.abs(t.clientX-lpX)>10||Math.abs(t.clientY-lpY)>10){clearTimeout(lpT);lpT=0}},{passive:true});
+['touchend','touchcancel'].forEach(n=>$('msgs').addEventListener(n,e=>{if(lpT){clearTimeout(lpT);lpT=0}else if(Date.now()-lpAt<800&&e.cancelable)e.preventDefault()}));
+// 右键：鼠标右键消息弹同一张卡片（链接、图片、选中文字时留给系统菜单）；触屏长按触发的 contextmenu 一律拦掉，卡片由上面的计时器弹
+$('msgs').addEventListener('contextmenu',e=>{if(lpT||Date.now()-lpAt<1500||rpPtr==='touch'){e.preventDefault();return}
+  if(selMode)return;const t=rpTarget(e.target,true);if(!t||hasSel())return;e.preventDefault();rpMenu(t.id,t.el,t.me,e.button!==2)});
 $('sendBtn').onclick=send;
 $('attBtn').onclick=()=>$('file').click();
 $('file').onchange=e=>{[...e.target.files].forEach(upload);e.target.value=''};

@@ -478,19 +478,43 @@ class Queue:
         except Exception:
             return HOP_MAX
 
+    def _quoted(self, ms, names=None):
+        """引用回复（2026-12-04）：带 quote 的消息给 Agent 时复制一份，正文前加一行「（回复 #id 发送者：「摘要」）」，
+        reply_to / quote 字段原样带着；存储里的原文不动。"""
+        if names is None:
+            names = {}
+            if self.who:
+                try:
+                    names = self.who() or {}
+                except Exception:
+                    names = {}
+        out = []
+        for m in ms:
+            q = m.get("quote") if isinstance(m, dict) else None
+            if not isinstance(q, dict) or not m.get("reply_to"):
+                out.append(m)
+                continue
+            frm = str(q.get("from") or "")
+            who = "用户" if frm == "user" else ((names.get(frm) or {}).get("name") or frm or "?")
+            m2 = dict(m)
+            line = "（回复 #%s %s：「%s」）" % (m.get("reply_to"), who, q.get("text") or "")
+            m2["text"] = line + ("\n" + m["text"] if m.get("text") else "")
+            out.append(m2)
+        return out
+
     def _payload(self, t, msgs, new):
         mindmap_task = any(is_mindmap_request(m) for m in new)
         ctx = [] if mindmap_task else [m for m in msgs if m.get("id", 0) < new[0]["id"]
                                        and not is_mindmap_message(m, msgs)][-CTX:]
         conv = t.get("conv") or t["agent"]
-        out = {"id": t["id"], "kind": "chat", "agent": t["agent"], "chat": conv, "new": new, "context": ctx,
-               "upto": t["upto"], "lease": TASK_MAX}
         names = {}
         if self.who:
             try:
                 names = self.who() or {}
             except Exception:
                 names = {}
+        out = {"id": t["id"], "kind": "chat", "agent": t["agent"], "chat": conv, "new": self._quoted(new, names),
+               "context": self._quoted(ctx, names), "upto": t["upto"], "lease": TASK_MAX}
         me = names.get(t["agent"]) or {}
         out["me"] = {"id": t["agent"], "name": me.get("name") or t["agent"], "role": me.get("role") or ""}
         if conv != t["agent"]:
@@ -576,9 +600,9 @@ class Queue:
                         self.read(agent, t["upto"])
                     self._save()
                     self.ev(agent, "redo", "任务 %s 期间来了新消息，退回重写" % t["id"][:8])
-                    return 409, {"ok": False, "error": "redo", "new": newer, "draft": reply, "upto": t["upto"]}
+                    return 409, {"ok": False, "error": "redo", "new": self._quoted(newer), "draft": reply, "upto": t["upto"]}
                 if t["redo"] and seen < t["upto"]:
-                    return 409, {"ok": False, "error": "redo", "new": [m for m in newer if m["id"] > seen] or newer, "draft": reply, "upto": t["upto"]}
+                    return 409, {"ok": False, "error": "redo", "new": self._quoted([m for m in newer if m["id"] > seen] or newer), "draft": reply, "upto": t["upto"]}
             nid, out = 0, {"ok": True, "status": "DONE"}
             atts = []
             for f in (body.get("files") or [])[:10]:
@@ -586,6 +610,10 @@ class Queue:
                 if a is None:
                     return 400, {"ok": False, "error": "bad file", "msg": "files 里的每项要用 act 自动上传后的结果（本地路径写在 files 里即可）"}
                 atts.append(a)
+            try:   # 可选 reply_to：Agent 针对某条回复（同会话里没有这条 / 格式不对就当没给，不拦回复）
+                rto = int(body.get("reply_to") or 0) if not isinstance(body.get("reply_to"), bool) else 0
+            except Exception:
+                rto = 0
             if reply:
                 if grp:
                     hop = max([int(m.get("hop") or 0) for m in msgs if t["from_id"] <= m.get("id", 0) <= t["upto"]] or [0]) + 1
@@ -598,6 +626,8 @@ class Queue:
                             meta = self.route(conv, agent, reply, hop) or meta
                         except Exception:
                             pass
+                    if rto > 0:
+                        meta = dict(meta, reply_to=rto)
                     nid = self._post(conv, agent, reply, meta)
                     if meta.get("to"):
                         out["handed_to"] = meta["to"]
@@ -605,7 +635,7 @@ class Queue:
                     elif meta.get("blocked"):
                         out["note"] = "已到接力上限 %d 棒，@ 没有派出去" % self._hop_max(self._group(conv) or {})
                 else:
-                    nid = self.append(agent, agent, reply)
+                    nid = self.append(agent, agent, reply, None, None, {"reply_to": rto} if rto > 0 else None)
             for a in atts:
                 # 附件单独成条，跟在正文后面；群里附件不再 @ 谁
                 if grp:

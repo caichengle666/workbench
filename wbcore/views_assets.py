@@ -123,7 +123,7 @@ def prime_assets():
 _GZ_CACHE = {}
 WB_POP_TAG = '<script src="/static/wb-pop.js?v=20261123p1"></script>'   # 改 static/wb-pop.js 记得改这里和 chat.html 的 ?v=
 # 「交给 Agent」通用弹窗（2026-11-27）。改 static/wb-handoff.js 记得同步这里和 pluginui.SDK_JS 里的 ?v=
-WB_COMMON_VER = "20261203lv3"   # 改 static/wb-common.js 记得改这里（pluginui.SDK_JS 的 CV 同步）
+WB_COMMON_VER = "20261204sel2"   # 改 static/wb-common.js 记得改这里（pluginui.SDK_JS 的 CV 同步）
 WB_COMMON_TAG = '<script src="/static/wb-common.js?v=' + WB_COMMON_VER + '"></script>'   # 前端公共库 WBC，外壳 head 同步加载（2026-12-02 起播放器宿主页也加载：实时更新的唯一连接在顶层）
 WB_HANDOFF_VER = "20261202h5"
 WB_HANDOFF_TAG = '<script src="/static/wb-handoff.js?v=' + WB_HANDOFF_VER + '" defer></script>'

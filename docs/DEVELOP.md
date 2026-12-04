@@ -149,6 +149,7 @@ Agent 可查看能力、提出插件提案、等待用户批准、在草稿目�
 - 设置：`/api/settings/keys|reveal|save|test`（插件包登记的密钥；不许重新生成上游令牌）
 - Navidrome 设置：`GET /api/settings/navidrome`（返回地址、用户名、是否已存密码，不回传密码）；`POST /api/settings/navidrome/save`（`url` 须 https 根地址，`password` 留空沿用原密码，三项全空即删除配置）；`POST /api/settings/navidrome/test`（Subsonic ping）。
 - 聊天：`/api/chat/agents` `messages` `stream`(SSE) `send` `upload` `typing` `read` `delete` `clear` `group/save` `group/delete` `file/<32hex>.<ext>`
+- **引用回复（2026-12-04 新增，只增）**：`POST /api/chat/send {agent, text, reply_to?}`、`POST /api/chat/upload {…, reply_to?}`（鉴权、同源、大小上限照旧）。`reply_to` 没给 / `null` / `0` = 普通消息；不是正整数（字符串、小数、布尔、负数…）→ `400 {code: "bad_reply_to"}`；本会话里没有这条（被删了、别的会话的号）→ `400 {code: "reply_gone", msg: "要回复的那条消息不在了…"}`，**什么也不存**（upload 在存文件之前就查，不留孤儿文件）。选 400 而不是静默忽略：用户以为自己在回复某条，悄悄丢掉引用会让 Agent 误解。成功后消息多两个字段：`reply_to`（被引用消息 id）、`quote: {from（发送者：user / Agent id / 工作台）, text（≤120 字一行摘要：卡片用卡片标题，图片「[图片] 随附文字」，文件「[文件] 文件名 随附文字」，工作台通知去掉【工作台】，空白压成一个空格，超长截到 119 字 +「…」）}`。摘要在发送那一刻存下（`wbcore/chat.chat_quote_text`，在 `chat_append` 的锁里取原消息），之后原消息被删，引用块显示「原消息已删除」（页面按本会话里还有没有那个 id 判断）。群聊 `group_route_user` 的 `to` / `hop` 照旧（`reply_to` 合进同一个 meta）。`/api/chat/messages`、SSE `message` 事件原样带这两个字段；搜索、备份、导出只多两个字段、不受影响。Agent 侧：`GET /api/agent/next` 下发的 `new` / `context`（以及交回时 409 redo 回的 `new`）里带 `quote` 的消息是**复制一份**，`text` 前加一行「（回复 #id 发送者名字：「摘要」）\n」（用户写作「用户」，Agent 用显示名），`reply_to` / `quote` 字段原样带着，存储里的原文不改（`agentq.Queue._quoted`）。`POST /api/agent/task/<id>` 交回可选 `reply_to`（整数；同会话里没有 / 格式不对就当没给，不拦回复），Agent 的回复也会带引用块。旧接口 `/api/agent/reply` 的 `reply_to` 仍是「已读到哪条」的老含义，没改。
 - Agent 管理：`/api/agent-admin/overview|tokens|rotate|public-url|agent/save|agent/delete`
 - 插件：`GET /api/plugin-admin/list`；`POST /api/plugin-admin/enable|disable|run|settings|draft|rollback|uninstall|restore|purge`；插件操作 `POST /api/plugins/<id>/<action>`（body `{params}`）；Agent 草稿和权限 API 见 `docs/PLUGIN_AGENT_DEV.md`。旧路由保持兼容。
 
@@ -628,7 +629,7 @@ Agent 侧（`Authorization: Bearer <agent_tokens.json 里的令牌>`，带 `X-Ag
 - 常量：`HB_DEAD=60`（心跳）、`TASK_MAX=300`（单条占用）、`WAIT_MAX=480`（回稍等后）、`MERGE=5/MERGE_CAP=30`（连发合并）、`TYPE_HOLD=6/TYPE_CAP=90`（用户还在打字就再等）、`HOP_MAX=3`（群接力默认）。
 - 交结论 body：`{reply, files?, wait_min?, redo_ok, seen_upto}`。期间用户又发消息 → 409 redo（只拦一次，带 `seen_upto`）。`files` 必须是 `/api/agent/upload` 返回的文件，正文后逐条追加。
 - 掉线/出口掐包：同一实例重来领时重发手里的任务；`recent_done` 让重复交回返回 DONE；3 次失败停派并在聊天提示。
-- 任务字段：`id me{id,name,role,is_lead} new context workbench act chat group names kind`。`new` 和 `context` 最近 12 条里的图片/文件由 `watch.py` 下载到 `inbox/files/`，写进 `local`。
+- 任务字段：`id me{id,name,role,is_lead} new context workbench act chat group names kind`。`new` / `context` 里的消息可带 `reply_to` + `quote{from,text}`（引用回复，2026-12-04），这时下发的 `text` 前多一行「（回复 #id 发送者：「摘要」）」。交结论 body 可选 `reply_to`。`new` 和 `context` 最近 12 条里的图片/文件由 `watch.py` 下载到 `inbox/files/`，写进 `local`。
 - skill 有更新时空闲实例自动升级并收到 `kind=update`；同名实例先到先得（409 dup_name）。
 
 ## 5. 群聊
@@ -645,6 +646,14 @@ Agent 侧（`Authorization: Bearer <agent_tokens.json 里的令牌>`，带 `X-Ag
 - SSE `hello` 带 `build`（chat.html 指纹），重连后版本变了自动刷新（输入框/待发区有内容时不刷）。
 - 单聊 Agent 只有在已有 `status === 'offline'` 时才显示灰化头像、整行浅灰提示和高对比「离线」标签；群聊不套用单 Agent 状态。状态来源仍是原有 `/api/chat/agents`，由 SSE `agent_status` 和 30 秒轮询刷新，`tests/test_chat_offline.py` 覆盖显示契约与刷新入口。
 - 手机（≤760）：头部图标按钮、@ 条横滑、16px 输入防 iOS 缩放。
+- 引用回复（2026-12-04）：鼠标设备悬停消息（用户、Agent、工作台系统消息、确认卡片都行）出圆形「回复」小按钮（`.rp`，`(hover:hover) and (pointer:fine)` 才显示，管理记录模式隐藏）；触屏长按 500ms（挪动 >10px 取消）出小菜单 `#rpmenu`「回复 / 复制」，触屏下消息禁用系统长按菜单和选字（有「复制」兜底）。点「回复」后输入框上方出引用条 `#rbar`（「回复 某某」+ 一行摘要，× 或 Esc 取消），切换会话、进管理模式、被引用消息被删时自动清掉；发送成功后清掉。发送时带 `reply_to`；待发区有附件时只给最后一条（带文字的那条）带。发之前本地先查原消息还在不在。气泡顶部引用块 `.qt`（发送者 + 两行摘要，点了平滑滚到原消息并复用 `.row.hit` 高亮 2.6 秒），原消息不在了显示「原消息已删除」、不可点。摘要只用存下的 `quote`，一律 `esc()` 输出。页面里仍没有 `<audio>`。测试 `tests/test_chat_reply.py`。
+- 消息操作卡片（2026-12-04 二改，替换上一条里的悬停 `.rp` 圆形按钮和长按菜单样式；用户原话「不是右键菜单的款式啊 是一个图标啊 我想和你一样这样的款式」）：卡片 `#rpmenu`（`role=menu`，整页只有这一个 DOM，打开时改内容和位置）宽 180px、圆角 14px，竖排两项「复制」（两个叠放方框图标）/「回复」（左弯箭头），项高 44px、14px 字、项间细分隔线；亮色白 .8 + `backdrop-filter: blur(18px)`，暗色 `rgba(40,40,48,.85)` + 同样 blur，柔和阴影，弹出 0.14s 缩放淡入（`prefers-reduced-motion` 时不动画）。位置贴着被点的气泡（`.row` 用 `.bub`、工作台短通知用 `.sys>span`、确认卡片用 `.wcard` 本身）：Agent / 工作台消息放气泡右侧顶对齐，我的消息放左侧；那边放不下翻到另一侧，两边都不行放气泡下方（再不行上方），最后夹在可视区 8px 内。
+  - 触发：桌面单击气泡（`rpPtr` 记最近一次 `pointerdown` 的 `pointerType`，触屏轻点不弹）；点在 `a / img / video / audio / button / input / .qt / [data-card] / [data-zoom]` 上不弹（链接、文件下载、图片放大、卡片按钮、引用块跳转照旧），有选中文字不弹（拖选、双击选词照常）；再点同一个气泡 = 关。右键消息弹同一张并 `preventDefault` 系统菜单（图片上也弹——纯图片消息只有图片可按；链接、选中文字时留给系统菜单）。手机长按 500ms（挪动 >10px 取消，图片上也行），松手那次 `touchend` 被 `preventDefault`，不会接着触发 click（不误弹、不误放大）；长按引起的 `contextmenu` 一律拦掉。管理记录模式（`selMode`）一律不弹，点消息仍是勾选。
+  - 关闭：点外面（捕获阶段 `pointerdown`）、Esc、消息列表滚动（只认打开后 `scrollTop` 真挪了 >4px——浏览器会把打开前那次滚动的 scroll 事件晚一帧派发）、窗口 resize / blur、切会话（`open()`）、进管理模式（`setSel`）。关闭时焦点在卡片里就还给打开前的元素。
+  - 键盘：打开后焦点在第一项；↑ ↓（循环）/ Home / End 移动，Enter / 空格执行，Tab 关；`:focus-visible` 时内描边 + 浅底，鼠标打开不出焦点框。
+  - 「复制」（`copyOf`）：文字消息原文；卡片「标题\n正文」（去开头【…】）；工作台通知去【工作台】；文件「文件名」（有随附文字下一行带上）；图片有随附文字复制文字、没有复制图片完整地址。`navigator.clipboard.writeText`（安全上下文），失败或没有时 `textarea` + `execCommand('copy')` 兜底（用完删掉）；成功 toast「已复制」（`#ctoast`，`role=status`），失败「复制失败，请手动选中复制」。全程 `textContent` / 剪贴板，不拼 HTML。「回复」= 原 `startReply`，焦点回输入框。
+  - 监听全部挂在 `#msgs` / `#rpmenu` / `document` 上做委托，脚本加载时只绑一次；`renderMsgs()` 只重写 `#msgs` 的 innerHTML，不加监听（图片放大仍是原来的 `onclick` 属性赋值，重渲染覆盖不叠加）。流式中的消息（`.row.stream`）没有 `data-id`，不弹。
+  - 测试 `tests/test_chat_reply.py` 浏览器用例（点气泡弹卡片两项、位置左右、回复出引用条、复制 toast 与兜底、文件名 / 图片地址、右键拦系统菜单、键盘、滚动 / 点外面 / 切会话关、图片放大 / 链接 / 卡片按钮 / 系统消息 / 选中文字 / 头像 / 管理多选不受影响、重渲染后只执行一次、手机轻点不弹 / 长按弹 / 松手不误点 / 挪动取消 / 长按图片 / 管理模式不弹），`REPLY_SHOTS=1` 存 `/tmp/menu-dark.png`、`/tmp/menu-light.png`。
 
 ## 7. 外壳 / 移动端 / 性能
 
@@ -696,6 +705,14 @@ Agent 侧（`Authorization: Bearer <agent_tokens.json 里的令牌>`，带 `X-Ag
 2026-12-04 手机「更多」抽屉打开时，「N 条等你确认」小标（`.ac-pill`，z-index 45）压在抽屉（`body.nav-sheet .nav`，z-index 40）上 → `static/agent-confirm.css` 手机断点加 `body.nav-sheet .ac-pill{display:none}`，抽屉关闭后自动回来；`AC_VER=20261204ac8`，tests/test_agent_switch.py 断言同步，tests/test_theme_contrast.py 加 1 项静态断言。
 
 2026-12-04 黄历给 Agent（分支 `feat/almanac-agent`）：新内核能力 `calendar.almanac`（某天 / 最多 31 天的农历和宜 / 忌，read）；`todos.create` / `todos.update`（改日期时）成功返回带当天 `almanac {date, yi, ji}`，取不到静默跳过；两个能力 desc 和 `muse-workbench/SKILL.md`「待办」节要求撞「忌」时一句话提醒用户、照样建、不拦截、不擅改日期。黄历取法抽成 `wbcore/cncal.lunar_almanac`，首页 `views_home._cal_day_info` 改调它（输出不变）。没动界面、数据、`webui.py` 和 css。文档：本文「日程汇总」→「黄历给 Agent」、`PLUGIN_DEV.md` §12 / 打通点表。新测试 `tests/test_almanac_agent.py`。
+
+2026-12-04 全站下拉列表（用户反馈：原生 `<select>` 展开是系统深色实心底，和壁纸 / 毛玻璃不搭，「这种问题太多了」）：`static/wb-common.js` 新增 `selInit()`，桌面鼠标（`(hover:hover) and (pointer:fine)`）下接管所有单选 select 的展开列表：按钮仍是原生 select（宽度、表单、键盘不变），mousedown 时不弹系统列表，改弹 `.wb-sel-menu`（亮色白 .72 / 暗色灰蓝 rgba(71,85,105,.5)，blur 18px 透出壁纸；选中项保持浅蓝 #93c5fd——用户要求不跟播放器紫色）；支持 optgroup、禁用项、方向键 / 回车 / Esc；选中照常派发 input + change；列表用 popover 进 top layer（模态 dialog、3D 变换弹窗里也对），不支持时 position:fixed；菜单内按下/点击 stopPropagation，避免被「点外面就关」的浮层关掉。不接管：触屏、multiple / size>1、disabled、`data-native`。播放器不再单独写 base-select 下拉样式。`WB_COMMON_VER=20261204sel1`（pluginui CV 同步），`wbp-player.css?v=20261204ps2`；新测试 `tests/test_wb_select.py`。
+
+2026-12-04 全站下拉收起态统一（用户反馈播放器「音乐源」下拉是实心深色块，用户定全站统一）：`selInit()` 注入的样式加 `select:not([multiple]):not([size]):not([data-native])`：`appearance:none`、半透明底（亮 rgba(255,255,255,.55)、暗 rgba(15,23,42,.5)，blur 12px；起初试过灰 .16，暗色壁纸上字对比度不够被 test_theme_contrast 拦下）、细边、两段 linear-gradient 用 currentColor 自绘小箭头（亮暗主题与插件页都跟字色）、悬停边框浅蓝、focus-visible 边框 #93c5fd；三个 :not 压过各页 `.xx select` 的实心底，只改颜色和箭头，不动宽高字号。触屏也生效。`WB_COMMON_VER=20261204sel2`。
+
+2026-12-04 Agent 聊天引用回复（分支 `feat-chat-reply`，用户需求「agent 对话框里面的回复 agent 的功能，类似你这种的」）：`chat.html` 悬停「回复」按钮 / 手机长按菜单、输入框上方引用条、气泡顶部引用块（点了跳回原消息高亮）、单聊群聊都有；后端 `/api/chat/send`、`/api/chat/upload` 收 `reply_to`（不对 400，见 3.「引用回复」），`chat_append` meta 白名单加 `reply_to`、在锁里生成 `quote{from, text≤120}`；`agentq` 下发任务给带引用的消息正文前加「（回复 #id 发送者：「摘要」）」（复制，不改存储），交回可选 `reply_to`；`muse-workbench/SKILL.md`「任务字段」加一条说明、`act.py` 文档串加 `reply_to` 用法（skill 指纹变了，值班实例会自动升级）。没改：搜索 / 备份 / 导出（只多字段）、`group_route_user`、旧 `/api/agent/reply`。新测试 `tests/test_chat_reply.py`（后端 7 项 + 浏览器 5 项，`REPLY_SHOTS=1` 时存亮 / 暗截图）。
+
+2026-12-04 Agent 聊天消息操作卡片（分支 `feat-chat-menu`，用户反馈「不是右键菜单的款式啊 是一个图标啊 我想和你一样这样的款式」）：只改 `chat.html` 前端，后端 / 接口没动。去掉悬停圆形「回复」按钮 `.rp` 和旧长按小菜单样式；桌面点气泡 / 右键、手机长按 500ms 弹贴在气泡旁的毛玻璃小卡片「复制 / 回复」（亮 / 暗两套半透明 + blur 18px，出屏翻转夹紧，键盘可用），复制带 toast 和 execCommand 兜底，管理记录模式不弹；原有点击（图片放大、链接、文件、卡片按钮、引用块跳转、管理勾选、选字）不受影响。见 6.「聊天页要点」→「消息操作卡片」。`tests/test_chat_reply.py` 浏览器用例改写扩充（后端 7 项不变）。
 
 ## 备份与恢复（2026-11-30）
 

@@ -129,8 +129,51 @@ def chat_load(agent):
     except Exception:
         return []
 
+QUOTE_MAX = 120   # 引用回复里存的摘要最多多少字（2026-12-04）
+
+
+def chat_quote_text(m):
+    """被引用消息的一行摘要（≤QUOTE_MAX 字）：卡片用卡片标题；图片「[图片]」、文件「[文件] 文件名」，有随附文字接在后面；
+    工作台通知去掉开头的【工作台】。只是纯文本，页面上显示时再转义。"""
+    m = m if isinstance(m, dict) else {}
+    card = m.get("card") if isinstance(m.get("card"), dict) else None
+    text = str(m.get("text") or "")
+    if card and str(card.get("title") or "").strip():
+        text = str(card.get("title"))
+    elif m.get("from") == "工作台":
+        text = re.sub(r"^【工作台】", "", text)
+    text = " ".join(text.split())
+    head = ""
+    if m.get("image"):
+        head = "[图片]"
+    elif isinstance(m.get("file"), dict):
+        head = ("[文件] " + " ".join(str(m["file"].get("name") or "").split())).strip()
+    out = (head + " " + text).strip() if head else text
+    if len(out) > QUOTE_MAX:
+        out = out[:QUOTE_MAX - 1] + "…"
+    return out
+
+
+def chat_find(conv, mid):
+    """会话 conv 里编号 mid 的消息，没有给 None。"""
+    for m in chat_load(conv):
+        if m.get("id") == mid:
+            return m
+    return None
+
+
+def chat_reply_arg(v):
+    """解析请求里的 reply_to：没给 / null / 0 / "" → 0；正整数 → 它；别的（字符串、小数、布尔、负数）→ None（调用方回 400）。"""
+    if v is None or v == "" or (v == 0 and not isinstance(v, bool)):
+        return 0
+    if isinstance(v, bool) or not isinstance(v, int) or v < 0 or v > 10 ** 12:
+        return None
+    return v
+
+
 def chat_append(agent, sender, text, image=None, file=None, meta=None):
-    """agent 是对话号：单聊 = Agent id，群聊 = 群 id。meta 给群消息带 to / hop。"""
+    """agent 是对话号：单聊 = Agent id，群聊 = 群 id。meta 给群消息带 to / hop；
+    meta["reply_to"]（正整数）= 引用回复：在同一会话里找得到那条就存 reply_to + quote{from, text}，找不到静默不带（2026-12-04）。"""
     lock = _chat_lock()
     try:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -144,6 +187,12 @@ def chat_append(agent, sender, text, image=None, file=None, meta=None):
         msg = {"id": nid, "from": sender, "text": text, "ts": int(time.time())}
         if meta:
             msg.update({k: v for k, v in meta.items() if k in ("to", "hop")})
+            rt = meta.get("reply_to")
+            if isinstance(rt, int) and not isinstance(rt, bool) and rt > 0:
+                src = next((x for x in msgs if x.get("id") == rt), None)
+                if src is not None:
+                    msg["reply_to"] = rt
+                    msg["quote"] = {"from": str(src.get("from") or ""), "text": chat_quote_text(src)}
             if isinstance(meta.get("card"), dict):   # 卡片消息（插件草稿「做 / 启用」、高风险操作确认），按钮由 /api/chat/card 处理
                 msg["card"] = meta["card"]
             if idempotency_key and re.fullmatch(r"[A-Za-z0-9:_-]{1,160}", idempotency_key):

@@ -10,6 +10,7 @@
  *   WBC.xhr(method, url, body, cb, opts) 回调式（要 abort / 原始字节上传时用）：cb(json 或 {ok:false,msg}, status)，返回 XHR；
  *       POST 才带 Content-Type（opts.ctype，默认 JSON）和 X-WB；opts.raw 时 body 原样发
  *   WBC.two(n) 补零两位；WBC.ymd(d) "YYYY-MM-DD"；WBC.hm(d) "HH:MM"（d 省略 = 现在）
+ *   —— 下拉列表（2026-12-04）—— 自动生效：桌面鼠标点单选 <select> 弹毛玻璃列表（跟主题、透壁纸），选了照常 input/change；要原生列表的 select 加 data-native
  *   —— 实时更新（2026-12-02，docs/PLUGIN_DEV.md §20）——
  *   WBC.onData(types, fn)         别处（Agent、联动规则、撤销、另一台设备 / 标签页、后台任务）改了数据时回调 fn(changes)；
  *       types 为 "*" 或数组（["todo","calendar"]，"plugin:*" 前缀匹配）；changes = [{type, id, by, seq, reset?}]，
@@ -399,6 +400,145 @@
     // 外壳 iframe 里的工作台页面一出来就登记（这样只听 wb-data-change 的老模块也能收到）；顶层外壳自己没有页面内容，等下层来登记
     if (!window.__wbHost) { try { if (window.parent && window.parent !== window) { attach(); } else if (document.querySelector('meta[name="wb-changes"]')) { attach(); } } catch (e) {} }
   }
+
+
+  // —— 下拉列表（2026-12-04，用户反馈：原生 <select> 展开是系统深色实心底，和壁纸 / 毛玻璃主题不搭）——
+  // 桌面（鼠标）上接管所有单选 <select> 的展开列表：按钮仍是原生 select（宽度、样式、表单、键盘都不变），
+  // 鼠标按下时不弹系统列表，改弹半透明毛玻璃列表（透出壁纸）；选中 / 悬停保持原来的浅蓝。选了以后照常触发 input + change。
+  // 不接管：触屏（手机系统选择器本来就好用）、multiple / size>1、disabled、带 data-native 的 select。
+  // 列表放进 top layer（popover），模态 <dialog> 里、带 3D 变换的弹窗里也能正常显示；不支持 popover 的浏览器用 position:fixed。
+  function selInit() {
+    if (window.__wbSel || typeof document === "undefined" || !document.addEventListener || !document.createElement) { return; }
+    var root = document.head || document.documentElement;
+    if (!root || !root.appendChild) { return; }   // 非浏览器环境（单元测试的假 document）不接管
+    window.__wbSel = 1;
+    var fine = window.matchMedia && matchMedia("(hover:hover) and (pointer:fine)");
+    var css = ".wb-sel-menu{position:fixed;inset:auto;margin:0;box-sizing:border-box;padding:4px;border:1px solid rgba(148,163,184,.35);border-radius:10px;" +
+      "background:rgba(255,255,255,.72);color:#1e293b;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);" +
+      "box-shadow:0 12px 32px rgba(15,23,42,.22);overflow:auto;overscroll-behavior:contain;z-index:2147483600;font:13px/1.35 -apple-system,BlinkMacSystemFont,'Microsoft YaHei',sans-serif;outline:none}" +
+      "[data-theme=dark] .wb-sel-menu{background:rgba(71,85,105,.5);color:#f1f5f9;border-color:rgba(203,213,225,.22);box-shadow:0 12px 32px rgba(0,0,0,.35)}" +
+      ".wb-sel-menu .wb-sel-o{padding:6px 10px;border-radius:6px;cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+      ".wb-sel-menu .wb-sel-g{padding:6px 10px 2px;font-size:11.5px;font-weight:600;opacity:.7}.wb-sel-menu .wb-sel-g~.wb-sel-o{padding-left:18px}" +
+      ".wb-sel-menu .wb-sel-o.on{background:rgba(147,197,253,.45)}" +
+      ".wb-sel-menu .wb-sel-o.cur{background:#93c5fd;color:#0f172a}" +
+      ".wb-sel-menu .wb-sel-o.dis{opacity:.45}" +
+      // 收起态（2026-12-04 用户定：全站统一）：半透明底 + 细边 + 自绘小箭头（currentColor，亮暗主题、插件页都跟字色走）；
+      // 选择器带三个 :not，压过各页「.xx select」的实心底；只改颜色和箭头，不动宽高、字号、边框粗细。
+      "select:not([multiple]):not([size]):not([data-native]){-webkit-appearance:none;-moz-appearance:none;appearance:none;" +
+      "background-color:rgba(255,255,255,.55);border-color:rgba(148,163,184,.45);padding-right:24px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);" +
+      "background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);" +
+      "background-position:calc(100% - 13px) 50%,calc(100% - 9px) 50%;background-size:4px 4px,4px 4px;background-repeat:no-repeat}" +
+      "[data-theme=dark] select:not([multiple]):not([size]):not([data-native]){background-color:rgba(15,23,42,.5);border-color:rgba(203,213,225,.24)}" +
+      "select:not([multiple]):not([size]):not([data-native]):hover:not(:disabled){border-color:#93c5fd}" +
+      "select:not([multiple]):not([size]):not([data-native]):focus-visible{border-color:#93c5fd;outline:none}" +
+      "select:not([multiple]):not([size]):not([data-native]):disabled{opacity:.55}";
+    var st = document.createElement("style"); st.id = "wbSelCss"; st.textContent = css;
+    root.appendChild(st);
+    var open = null;   // {sel, menu, items, idx}
+    function close(refocus) {
+      if (!open) { return; }
+      var o = open; open = null;
+      try { if (o.menu.hidePopover && o.menu.matches(":popover-open")) { o.menu.hidePopover(); } } catch (e) {}
+      if (o.menu.parentNode) { o.menu.parentNode.removeChild(o.menu); }
+      if (refocus) { try { o.sel.focus(); } catch (e) {} }
+    }
+    function hi(i, scroll) {
+      if (!open) { return; }
+      for (var k = 0; k < open.items.length; k++) { open.items[k].el.className = open.items[k].el.className.replace(/ ?\bon\b/g, ""); }
+      open.idx = i;
+      if (i >= 0 && open.items[i]) { open.items[i].el.className += " on"; if (scroll) { try { open.items[i].el.scrollIntoView({ block: "nearest" }); } catch (e) {} } }
+    }
+    function pick(i) {
+      if (!open) { return; }
+      var it = open.items[i], sel = open.sel;
+      if (!it || it.dis) { return; }
+      close(true);
+      if (sel.selectedIndex !== it.index) {
+        sel.selectedIndex = it.index;
+        var ev;
+        try { ev = new Event("input", { bubbles: true }); sel.dispatchEvent(ev); ev = new Event("change", { bubbles: true }); sel.dispatchEvent(ev); }
+        catch (e) { ev = document.createEvent("HTMLEvents"); ev.initEvent("input", true, false); sel.dispatchEvent(ev); ev = document.createEvent("HTMLEvents"); ev.initEvent("change", true, false); sel.dispatchEvent(ev); }
+      }
+    }
+    function step(d) {
+      if (!open) { return; }
+      var i = open.idx, n = open.items.length;
+      for (var k = 0; k < n; k++) { i = i + d; if (i < 0 || i >= n) { return; } if (!open.items[i].dis) { hi(i, true); return; } }
+    }
+    function show(sel) {
+      close(false);
+      var menu = document.createElement("div"), items = [], cur = -1;
+      menu.className = "wb-sel-menu"; menu.setAttribute("role", "listbox"); menu.tabIndex = -1;
+      var kids = sel.children;
+      function addOpt(o, grpDis) {
+        if (o.hidden) { return; }
+        var d = document.createElement("div"), dis = o.disabled || grpDis;
+        d.className = "wb-sel-o" + (dis ? " dis" : "") + (o.selected ? " cur" : "");
+        d.setAttribute("role", "option"); d.textContent = o.label || o.text; d.title = o.text;
+        var it = { el: d, index: o.index, dis: dis }, n = items.length;
+        if (o.selected) { cur = n; }
+        d.addEventListener("mousemove", function () { if (!it.dis && open && open.idx !== n) { hi(n, false); } });
+        d.addEventListener("click", function () { pick(n); });
+        items.push(it); menu.appendChild(d);
+      }
+      for (var i = 0; i < kids.length; i++) {
+        var c = kids[i], tag = (c.tagName || "").toUpperCase();
+        if (tag === "OPTION") { addOpt(c, false); }
+        else if (tag === "OPTGROUP") {
+          var g = document.createElement("div"); g.className = "wb-sel-g"; g.textContent = c.label || ""; menu.appendChild(g);
+          for (var j = 0; j < c.children.length; j++) { if ((c.children[j].tagName || "").toUpperCase() === "OPTION") { addOpt(c.children[j], c.disabled); } }
+        }
+      }
+      if (!items.length) { return false; }
+      // 防止菜单里的按下 / 点击被页面「点外面就关」的逻辑当成外部点击（背景设置面板、各种浮层）
+      ["mousedown", "pointerdown", "click", "mouseup", "touchstart"].forEach(function (t) {
+        menu.addEventListener(t, function (e) { e.stopPropagation(); if (t === "mousedown") { e.preventDefault(); } });
+      });
+      var host = (sel.closest && sel.closest("dialog[open]")) || document.body;
+      var pop = typeof menu.showPopover === "function";
+      if (pop) { menu.setAttribute("popover", "manual"); }
+      host.appendChild(menu);
+      if (pop) { try { menu.showPopover(); } catch (e) { pop = false; } }
+      var r = sel.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+      menu.style.minWidth = Math.max(r.width, 120) + "px"; menu.style.maxWidth = Math.max(160, vw - 16) + "px";
+      var below = vh - r.bottom - 8, above = r.top - 8, want = menu.scrollHeight + 2;
+      var up = want > below && above > below, room = Math.max(80, Math.min(360, up ? above : below));
+      menu.style.maxHeight = room + "px";
+      var h = Math.min(want, room), w = menu.offsetWidth;
+      menu.style.top = (up ? Math.max(8, r.top - 4 - h) : r.bottom + 4) + "px";
+      menu.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + "px";
+      open = { sel: sel, menu: menu, items: items, idx: -1 };
+      hi(cur, true);
+      return true;
+    }
+    function eligible(sel) {
+      return sel && sel.tagName === "SELECT" && !sel.multiple && !(sel.size > 1) && !sel.disabled && !sel.hasAttribute("data-native") && fine && fine.matches;
+    }
+    document.addEventListener("mousedown", function (e) {
+      var t = e.target;
+      if (open && open.menu.contains(t)) { return; }
+      if (e.button === 0 && eligible(t)) {
+        if (open && open.sel === t) { e.preventDefault(); close(true); return; }
+        e.preventDefault();
+        try { t.focus({ preventScroll: true }); } catch (x) { try { t.focus(); } catch (y) {} }
+        if (!show(t)) { return; }
+        return;
+      }
+      close(false);
+    }, true);
+    document.addEventListener("keydown", function (e) {
+      if (!open) { return; }
+      var k = e.key;
+      if (k === "Escape" || k === "Tab") { if (k === "Escape") { e.preventDefault(); e.stopPropagation(); } close(k === "Escape"); return; }
+      if (k === "ArrowDown") { e.preventDefault(); step(1); return; }
+      if (k === "ArrowUp") { e.preventDefault(); step(-1); return; }
+      if (k === "Enter" || k === " ") { e.preventDefault(); if (open.idx >= 0) { pick(open.idx); } else { close(true); } }
+    }, true);
+    window.addEventListener("resize", function () { close(false); });
+    window.addEventListener("blur", function () { close(false); });
+    document.addEventListener("scroll", function (e) { if (open && !open.menu.contains(e.target)) { close(false); } }, true);
+  }
+  try { selInit(); } catch (e) {}
 
   window.WBC = { esc: esc, escAttr: esc, toast: toast, api: api, post: post, xhr: xhr, two: two, ymd: ymd, hm: hm,
     onData: onData, clientId: clientId, staleBar: staleBar, byText: byText, _live: LIVE };

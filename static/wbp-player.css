@@ -166,3 +166,4 @@ html.wbp-custom-accent #wbpAplayer .aplayer-info .aplayer-controller .aplayer-ti
 .wbp-source-label{color:var(--wbp-player-text,var(--muted,#64748b));opacity:.75;flex:none}
 .wbp-source-bar strong{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .wbp-source-bar select{flex:1;min-width:0;height:28px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);color:var(--text);font-size:12px;padding:0 6px}
+/* 播放器下拉（音乐源、歌单）展开列表：2026-12-04 起由全站 WBC 下拉列表统一接管（static/wb-common.js「下拉列表」），这里不再单独写。 */
