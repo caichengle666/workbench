@@ -246,7 +246,7 @@ class SubsonicTest(MusicBase):
         self.assertEqual(st2, 502)
         st, lst = self.app.js("GET", "/api/settings/music")
         s = [x for x in lst["sources"] if x["id"] == sid][0]
-        self.assertEqual(s["secrets"], {"password": True})
+        self.assertEqual(s["secrets"], {"apiKey": False, "password": True})      # 2026-12-05 起多了 apiKey（只给有没有）
         self.assertNotIn("password", s["values"])
         for b in self.app.bodies:
             self.assertNotIn(b"wrong-pass-XYZ", b)
@@ -285,7 +285,7 @@ class LegacyNavidromeTest(MusicBase):
         nd = d["sources"][0]
         self.assertEqual((nd["id"], nd["type"], nd["legacy"], nd["configured"], nd["active"]), ("nd", "subsonic", True, True, True))
         self.assertEqual(nd["values"], {"url": "https://nd.example.test", "username": "olduser", "direct": True})
-        self.assertEqual(nd["secrets"], {"password": True})
+        self.assertEqual(nd["secrets"], {"apiKey": False, "password": True})
         self.assertIn("sort", nd["caps"])
         self.assertFalse(os.path.exists(music.sources_file()))       # 只读：不写任何文件
         self.assertEqual(open(player.NAVIDROME_FILE, "rb").read(), raw)

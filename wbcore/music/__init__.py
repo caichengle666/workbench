@@ -8,7 +8,7 @@
 
 旧 navidrome.json 的接管（零迁移风险）：
 - navidrome.json 存在（或 player.navidrome_config() 有值）时，列表里固定有一个 id 为 "nd" 的 Subsonic 源，凭据仍然从
-  navidrome.json 读、改也写回它（文件格式不变：url/username/password/direct）。所以老配置不用搬、不会丢，
+  navidrome.json 读、改也写回它（文件格式不变：url/username/password/direct，2026-12-05 起可多一个 apiKey 键）。所以老配置不用搬、不会丢，
   回滚到旧版本也照常能用；随手记配乐（packs/notes/music.py）继续用 player.navidrome_*。
 - sources.json 不存在时：激活的就是 nd（和升级前完全一样）。
 - 显示名、激活状态写在 sources.json，nd 的凭据不复制进去（一份数据）。
@@ -223,7 +223,7 @@ def _public_cfg(s):
     if s.sid == "nd":
         info = _player.navidrome_settings_info()
         vals = {"url": info["url"], "username": info["username"], "direct": info["direct"]}
-        secrets_ = {"password": info["has_password"]}
+        secrets_ = {"apiKey": info["has_api_key"], "password": info["has_password"]}     # 只给「有没有」，绝不给 Key 明文
     else:
         vals, secrets_ = {}, {}
         for f in s.FIELDS:
@@ -272,7 +272,8 @@ def save_source(payload):
         d = _load()
         if sid == "nd":
             try:
-                _player.navidrome_settings_save(vals.get("url"), vals.get("username"), vals.get("password"))
+                # 密码 / API Key 留空 = 沿用原值（和新源的秘密字段同一约定）
+                _player.navidrome_settings_save(vals.get("url"), vals.get("username"), vals.get("password"), vals.get("apiKey"))
                 if _player.navidrome_settings_info()["url"]:
                     _player.navidrome_set_direct(bool(vals.get("direct")))
             except ValueError as e:

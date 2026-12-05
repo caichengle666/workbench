@@ -1723,7 +1723,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(out, code); return
         if u.path == "/api/settings/navidrome/save":
             try:
-                navidrome_settings_save(payload.get("url"), payload.get("username"), payload.get("password"))
+                navidrome_settings_save(payload.get("url"), payload.get("username"), payload.get("password"), payload.get("apiKey"))
             except Exception as e:
                 self.send_json({"ok": False, "msg": str(e)[:120]}, 400); return
             self.send_json({"ok": True, "navidrome": navidrome_settings_info()}); return

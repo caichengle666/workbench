@@ -13,6 +13,10 @@ from wbcore.music import subsonic as _subsonic
 # 凭据仅保存在同目录 navidrome.json（权限 0600，已加入 .gitignore），密码绝不进入浏览器。
 # 设置页开了「直连播放」（navidrome.json 的 direct=true）时，登录后的浏览器会拿到一次性加盐的 Subsonic 令牌
 # （md5(密码+salt)），音频和封面直接从 Navidrome 拉，不经工作台服务器中转；默认关闭 = 全部走同源代理。
+# API Key（2026-12-05）：navidrome.json 可以多一个 apiKey 键（Navidrome 0.65+ 的 OpenSubsonic apiKeyAuthentication），
+# 用户名 + 密码变成可选：填了账号密码就全部用账号密码（Key 不用）；只有没填账号密码时 Subsonic 请求和直连播放才用 Key
+# （此时没有排序 / 最近播放，原生 API 只认账号密码）。没有 apiKey 的旧文件行为不变；
+# 回滚到旧版本时，文件里有用户名密码就照常能用（旧版本不认识 apiKey，忽略它）。Key 不回传浏览器，info 只给 has_api_key。
 NAVIDROME_FILE = os.path.join(STATE_DIR, "navidrome.json")
 NAVIDROME_API_VERSION = "1.16.1"
 
@@ -24,12 +28,18 @@ def navidrome_config():
         base = str(cfg.get("url") or "").strip().rstrip("/")
         user = str(cfg.get("username") or "").strip()
         password = str(cfg.get("password") or "")
+        key = str(cfg.get("apiKey") or "").strip()
         parsed = urlparse(base)
         if (parsed.scheme != "https" or not parsed.netloc or parsed.path not in ("", "/")
                 or parsed.query or parsed.fragment or parsed.username or parsed.password
-                or not user or not password):
+                or not (key or (user and password))):
             return None
-        return {"url": base, "username": user, "password": password}
+        out = {"url": base}
+        if key:
+            out["apiKey"] = key
+        if user and password:
+            out.update(username=user, password=password)
+        return out
     except Exception:
         return None
 
@@ -57,39 +67,46 @@ def navidrome_settings_info():
     except Exception:
         cfg = {}
     return {"url": str(cfg.get("url") or ""), "username": str(cfg.get("username") or ""),
-            "has_password": bool(cfg.get("password")), "ok": navidrome_config() is not None,
+            "has_password": bool(cfg.get("password")), "has_api_key": bool(cfg.get("apiKey")),
+            "ok": navidrome_config() is not None,
             "direct": bool(cfg.get("direct")),
             "updated": int(os.path.getmtime(NAVIDROME_FILE)) if os.path.exists(NAVIDROME_FILE) else 0}
 
 
-def navidrome_settings_save(url, username, password):
-    """保存 navidrome.json（0600）。密码留空 = 沿用原密码。"""
+def navidrome_settings_save(url, username, password, api_key=None):
+    """保存 navidrome.json（0600）。密码、API Key 留空（或 None）= 沿用原值；用户名清空 = 不再用密码（一并清掉）。
+    认证至少一套：API Key，或 用户名 + 密码（校验和新 Subsonic 源共用 subsonic.check_auth）。"""
     url = str(url or "").strip().rstrip("/")
     username = str(username or "").strip()
     password = str(password or "")
-    if not url and not username and not password:
+    api_key = str(api_key or "").strip()
+    if not url and not username and not password and not api_key:
         if os.path.exists(NAVIDROME_FILE):
             os.remove(NAVIDROME_FILE)
         _subsonic.forget()
         return
     if len(url) > 300 or not _navidrome_url_ok(url):
         raise ValueError("地址要是 https://域名 这种根地址，不带路径")
-    if not username or len(username) > 100 or any(c in username for c in "\r\n"):
+    if len(username) > 100 or any(c in username for c in "\r\n"):
         raise ValueError("用户名不对")
     if len(password) > 300 or any(c in password for c in "\r\n"):
         raise ValueError("密码格式不对")
-    if not password:
-        old = navidrome_config() or {}
-        password = old.get("password") or ""
-        if not password:
-            raise ValueError("请填写密码")
-    keep_direct = False
     try:
         with open(NAVIDROME_FILE, encoding="utf-8") as f:
-            keep_direct = bool((json.load(f) or {}).get("direct"))
+            old = json.load(f) or {}
+        if not isinstance(old, dict):
+            old = {}
     except Exception:
-        pass
-    _write_private(NAVIDROME_FILE, {"url": url, "username": username, "password": password, "direct": keep_direct})
+        old = {}
+    if not password:
+        password = str(old.get("password") or "")
+    if not api_key:
+        api_key = str(old.get("apiKey") or "")
+    cfg = _subsonic.check_auth({"url": url, "username": username, "password": password, "apiKey": api_key})
+    out = {"url": url, "username": username, "password": cfg["password"], "direct": bool(old.get("direct"))}
+    if api_key:
+        out["apiKey"] = api_key        # 只增这一个键；没 Key 时文件和旧格式完全一样
+    _write_private(NAVIDROME_FILE, out)
     _subsonic.forget()
 
 
@@ -107,7 +124,7 @@ def navidrome_set_direct(on):
 
 
 def navidrome_direct_info():
-    """给播放器：直连开着就给根地址 + 一次性加盐令牌的查询串（不含密码）。"""
+    """给播放器：直连开着就给根地址 + 认证查询串（跟随实际用的那套：有账号密码给一次性加盐令牌，只有 Key 给 Key；都不含密码）。"""
     cfg = navidrome_config()
     if not cfg:
         return {"direct": False}
@@ -129,7 +146,8 @@ def navidrome_settings_test():
     data, err = navidrome_json("ping", timeout=12)
     if err:
         # Subsonic 认证失败时 status=failed，这里不区分细节，避免回传凭据相关信息
-        return {"ok": False, "msg": "连不上或账号密码不对"}
+        return {"ok": False, "msg": "连不上或 API Key 无效（需要 Navidrome 0.65+）" if _subsonic.uses_key(navidrome_config())
+                else "连不上或账号密码不对"}
     return {"ok": True, "msg": "连接正常（%.1f 秒）" % (time.time() - t0)}
 
 

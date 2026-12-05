@@ -7,9 +7,17 @@ player.navidrome_* 仍是对它的薄包装（随手记配乐、老测试照用�
 认证：默认 token+salt（md5(password+salt)，Subsonic 1.13.0+）；服务端报 41（LDAP 等不支持 token）或 30
 （协议版本不兼容）时自动降级为明文密码的 hex 编码（p=enc:…，v=1.12.0），降级结果按源缓存在内存里；
 也可在配置里固定 auth=token|plain。全程不打印、不回传带认证参数的 URL。
+
+API Key（2026-12-05，OpenSubsonic apiKeyAuthentication 扩展，Navidrome 0.65+）。优先级：填了用户名 + 密码就全部用账号密码
+（Subsonic 照旧 token+salt / 降级明文，原生 API 照旧），Key 不用；只有没填账号密码、只填了 Key 时才用 Key（uses_key）。用 Key 时 Subsonic 请求只带
+apiKey/v/c/f，按规范不能再带 u/p/t/s（服务端会报 43 冲突），也不走 41/30 降级；错误码 44 = Key 无效，和 40/41 一样归为 "auth"
+（42 = 服务端不支持这种认证、43 = 认证方式冲突，也归 "auth"）。Key 可以在 Navidrome 里随时撤销，直连播放给浏览器的也是 Key 而不是
+密码派生的 token。但 Navidrome 原生 API（/auth/login 拿 JWT、/api/song）不认 apiKey（v0.65.0 server/auth.go），
+所以只用 Key 时没有「按添加时间排序」和「最近播放」（见 has_password / SubsonicSource.native_ok）。
 """
 import hashlib
 import json
+import re
 import secrets
 import threading
 import time
@@ -29,13 +37,28 @@ _auth_mode = {}      # 源 key -> "token" | "plain"（自动降级的结果）
 _server = {}         # 源 key -> {"type": navidrome|gonic|…, "version": "1.16.1", "at": 时间}
 _native = {}         # 源 key -> {"token", "expires"}（Navidrome 原生 API）
 _native_lock = threading.Lock()
+AUTH_CODES = (40, 41, 42, 43, 44)   # 40/41 账号密码 / token 不支持；42/43/44 apiKey 不支持 / 认证冲突 / Key 无效
 
 
 def _key(cfg):
-    return hashlib.sha256(("%s\0%s\0%s" % (cfg.get("url"), cfg.get("username"), cfg.get("password"))).encode()).hexdigest()
+    return hashlib.sha256(("%s\0%s\0%s\0%s" % (cfg.get("url"), cfg.get("username"), cfg.get("password"),
+                                              cfg.get("apiKey") or "")).encode()).hexdigest()
+
+
+def has_password(cfg):
+    """有没有用户名 + 密码（Navidrome 原生 API 只认这个，不认 apiKey）。"""
+    return bool(cfg and cfg.get("username") and cfg.get("password"))
+
+
+def uses_key(cfg):
+    """实际用不用 API Key：只有没填用户名 + 密码、只填了 Key 时才用（两套都填 = 用账号密码，Key 不用）。"""
+    return bool(cfg and cfg.get("apiKey")) and not has_password(cfg)
 
 
 def auth_params(cfg, mode=None):
+    if uses_key(cfg):
+        # OpenSubsonic apiKeyAuthentication：只发 apiKey，不能同时带 u/p/t/s；不存在 token/plain 之分
+        return {"apiKey": cfg["apiKey"], "v": API_VERSION, "c": CLIENT}
     mode = mode or cfg.get("auth") or _auth_mode.get(_key(cfg)) or "token"
     if mode == "plain":
         return {"u": cfg["username"], "p": "enc:" + cfg["password"].encode("utf-8").hex(), "v": PLAIN_VERSION, "c": CLIENT}
@@ -80,7 +103,7 @@ def json_call(cfg, endpoint, params=None, timeout=18):
     try:
         root, err, code = _call(cfg, endpoint, params, timeout, None)
         k = _key(cfg)
-        if err and code in (30, 41) and not cfg.get("auth") and _auth_mode.get(k) != "plain":
+        if err and code in (30, 41) and not uses_key(cfg) and not cfg.get("auth") and _auth_mode.get(k) != "plain":
             root2, err2, code2 = _call(cfg, endpoint, params, timeout, "plain")
             if not err2:
                 with _state_lock:
@@ -89,7 +112,7 @@ def json_call(cfg, endpoint, params=None, timeout=18):
             else:
                 root, err, code = root2, err2, code2
         if err:
-            return None, ("auth" if code in (40, 41) else err)
+            return None, ("auth" if code in AUTH_CODES else err)
         if root.get("type") or root.get("version"):
             with _state_lock:
                 _server[k] = {"type": str(root.get("type") or "").lower()[:40],
@@ -109,6 +132,9 @@ def _native_songs(cfg, params):
     """Navidrome 原生 API GET /api/song（JWT 登录、401 重登一次）。-> ((歌曲列表, X-Total-Count 或 None), 错误码或 None)。"""
     if not cfg:
         return None, "not_configured"
+    if not has_password(cfg):
+        # 只有 API Key：原生 API 登录必须用户名 + 密码，apiKey 不认，干脆不请求
+        return None, "not_supported"
     pol = policy(cfg)
     key = _key(cfg)
     try:
@@ -216,19 +242,48 @@ def check_url(url, allow_http=True):
     return url
 
 
+AUTH_MISSING = "填 API Key，或者填用户名和密码"
+
+
+def check_api_key(v):
+    """API Key 只做宽松校验（Navidrome 是 nds_ + 22 位 base62，别的 OpenSubsonic 服务端格式可能不同）。"""
+    if v and not re.fullmatch(r"[A-Za-z0-9_.~+/=-]{8,200}", v):
+        raise ValueError("API Key 格式不对（Navidrome 的形如 nds_ 开头的一串字母数字）")
+    return v
+
+
+def check_auth(cfg):
+    """保存校验（新 Subsonic 源和旧 navidrome.json 共用）：API Key 或 用户名+密码 至少一套。
+    用户名清空 = 不再用密码（密码一并清掉：密码字段「留空 = 沿用原值」，没有别的办法删它）。会改 cfg。"""
+    check_api_key(cfg.get("apiKey") or "")
+    if not cfg.get("username"):
+        cfg["password"] = ""
+    if cfg.get("username") and not cfg.get("password"):
+        raise ValueError("用户名和密码要一起填（只用 API Key 的话把用户名清空）" if cfg.get("apiKey") else AUTH_MISSING)
+    if not cfg.get("apiKey") and not has_password(cfg):
+        raise ValueError(AUTH_MISSING)
+    return cfg
+
+
 class SubsonicSource(MusicSource):
     type = "subsonic"
     label = "Subsonic 兼容（Navidrome / Airsonic / Gonic / Ampache）"
     FIELDS = (
         {"key": "url", "label": "地址", "kind": "url", "required": True, "placeholder": "https://music.example.com"},
-        {"key": "username", "label": "用户名", "kind": "text", "required": True},
-        {"key": "password", "label": "密码", "kind": "password", "secret": True, "required": True},
+        # 认证至少一套（check_auth）：用户名 + 密码，或 API Key；两套都填 = 全部用账号密码，Key 不用（uses_key）
+        {"key": "username", "label": "用户名", "kind": "text"},
+        {"key": "password", "label": "密码", "kind": "password", "secret": True},
+        {"key": "apiKey", "label": "API Key（没填账号密码时使用）", "kind": "password", "secret": True},
         {"key": "auth", "label": "认证方式", "kind": "select",
          "options": [["", "自动（token，必要时降级明文）"], ["token", "只用 token+salt"], ["plain", "明文密码（hex 编码，老服务端/LDAP）"]]},
         {"key": "direct", "label": "直连播放", "kind": "bool"},
     )
 
     check_url = staticmethod(check_url)
+
+    @staticmethod
+    def validate(cfg):
+        check_auth(cfg)
 
     def __init__(self, sid, cfg, hooks=None):
         MusicSource.__init__(self, sid, cfg)
@@ -239,12 +294,24 @@ class SubsonicSource(MusicSource):
         if "config" in self.hooks:
             return self.hooks["config"]()
         c = self.cfg
-        if not (c.get("url") and c.get("username") and c.get("password")):
+        if not c.get("url"):
             return None
-        out = {"url": c["url"], "username": c["username"], "password": c["password"]}
+        out = {"url": c["url"]}
+        if c.get("apiKey"):
+            out["apiKey"] = c["apiKey"]
+        if c.get("username") and c.get("password"):
+            out.update(username=c["username"], password=c["password"])
+        if not (out.get("apiKey") or out.get("username")):
+            return None
         if c.get("auth") in ("token", "plain"):
             out["auth"] = c["auth"]
         return out
+
+    def native_ok(self):
+        """Navidrome 原生 API（全曲库按添加时间排序、最近播放）能不能用：要用户名 + 密码。
+        原生 API 用 /auth/login 换 JWT，不认 OpenSubsonic 的 apiKey；只填了 Key 就不声明 sort/recent，
+        songs() 的非默认排序退回 search3 默认顺序，recent() 报 not_supported。"""
+        return has_password(self._cfg())
 
     def _json(self, endpoint, params=None, timeout=18):
         if "json" in self.hooks:
@@ -273,7 +340,7 @@ class SubsonicSource(MusicSource):
 
     def caps(self):
         c = {"playlists", "songs", "search", "lyrics", "cover", "liked"}
-        if self.is_navidrome():
+        if self.is_navidrome() and self.native_ok():
             c.add("sort")
             c.add("recent")         # 最近播放：只有 Navidrome 的原生 API 能按单曲播放时间排（见 recent()）
         if self.direct_enabled():
@@ -292,7 +359,8 @@ class SubsonicSource(MusicSource):
         data, err = self._json("ping", timeout=12)
         if err:
             # 认证失败时 status=failed，这里不区分细节，避免回传凭据相关信息
-            raise MusicError("auth" if err == "auth" else "upstream", "连不上或账号密码不对")
+            raise MusicError("auth" if err == "auth" else "upstream",
+                             "连不上或 API Key 无效（需要 Navidrome 0.65+）" if uses_key(self._cfg()) else "连不上或账号密码不对")
         kind = server_info(self._cfg()).get("type") or ""
         return "连接正常（%.1f 秒%s）" % (time.time() - t0, "，" + kind if kind else "")
 
@@ -304,6 +372,7 @@ class SubsonicSource(MusicSource):
         cfg = self._cfg()
         if not cfg or not self.direct_enabled():
             return {"direct": False}
+        # 跟随实际用的那套：只用 Key 时给浏览器 apiKey（可在 Navidrome 里撤销），有账号密码时照旧给一次性 md5 token
         q = urllib.parse.urlencode(auth_params(cfg))
         return {"direct": True, "base": cfg["url"], "q": q}
 
@@ -341,6 +410,8 @@ class SubsonicSource(MusicSource):
         getAlbumList2 type=recent 给的是专辑，展开成整张专辑的歌会混进没放过的歌，所以不做（能力集里也不声明）。"""
         if not self.is_navidrome():
             raise MusicError("not_supported", "这个音源不支持最近播放", 404)
+        if not self.native_ok():          # 只有 API Key：原生 API 登录不了
+            raise MusicError("not_supported", "只填了 API Key 时不支持最近播放（要再填用户名和密码）", 404)
         if "recent" in self.hooks:
             data, err = self.hooks["recent"]()
         else:
@@ -350,7 +421,8 @@ class SubsonicSource(MusicSource):
         return [t for t in (to_track(i) for i in data) if t]
 
     def songs(self, query, offset, sort):
-        if sort != "default" and self.is_navidrome():
+        # 只有 API Key 时 native_ok() 为假：不报错，按 search3 的默认顺序给（能力集里也没声明 sort，前端不会显示排序）
+        if sort != "default" and self.is_navidrome() and self.native_ok():
             if "sorted" in self.hooks:
                 data, err = self.hooks["sorted"](query, offset, sort)
             else:

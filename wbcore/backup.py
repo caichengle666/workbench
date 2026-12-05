@@ -420,7 +420,7 @@ def _music_secret_keys():
         from wbcore import music as _music
         return {t: [f["key"] for f in cls.FIELDS if f.get("secret")] for t, cls in _music._types().items()}
     except Exception:
-        return {"subsonic": ["password"], "jellyfin": ["api_key", "password"], "netease": []}
+        return {"subsonic": ["apiKey", "password"], "jellyfin": ["api_key", "password"], "netease": []}
 
 
 def field_secret_kind(rel):

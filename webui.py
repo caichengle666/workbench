@@ -866,6 +866,7 @@ function field(f,s){
 function formHtml(t,s){
  var fields=t.fields.map(function(f){return field(f,s)}).join("");
  var note=t.type==="netease"?'<div class="ms-note">网易云没有公开 API，这里走的是<b>非官方</b>协议，可能随时失效，风险自负。默认「内置直连」：工作台自己请求网易云官方接口，不用另外部署；也可以改接你自建的 NeteaseCloudMusicApi 兼容服务。服务器在海外时，多数歌曲要填 realIP（一个中国大陆 IP）才放得了。保存后在列表里扫码登录。</div>':
+  (t.type==="subsonic"?'<div class="ms-note">认证二选一：填<b>用户名和密码</b>（功能最全）；或者在 Navidrome 0.65+ 里生成 <b>API Key</b>，只填 Key、不填账号密码（可随时撤销，不用把密码交给工作台）。两套都填时用账号密码，Key 不用。只用 Key 时没有「按添加时间排序」和「最近播放」（Navidrome 原生接口只认用户名密码）。不想再存密码：把用户名清空保存。</div>':'')+
   (s&&s.legacy?'<div class="ms-note">这是升级前的 Navidrome 配置（navidrome.json），要求 https 根地址。</div>':'');
  return '<h3>'+(s?'编辑音乐源':'添加音乐源')+'</h3><div class="sub">'+esc(t.desc||t.label)+'</div>'+
   '<form class="ms-form" data-type="'+esc(t.type)+'" data-id="'+esc(s?s.id:"")+'">'+
