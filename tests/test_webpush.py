@@ -175,8 +175,12 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(w.send("t", url="https://evil.example/")[0]["ok"], True)   # 外链 url 会被换成 /
 
     def test_prefs(self):
-        self.assertEqual(w.set_prefs({"agent": False, "bogus": True, "notify": "yes"}), {"notify": True, "agent": False})
-        self.assertEqual(w.status()["prefs"], {"notify": True, "agent": False})
+        self.assertEqual(w.set_prefs({"agent": False, "bogus": True, "notify": "yes"}), {"notify": True, "agent": False, "mail": True})
+        self.assertEqual(w.status()["prefs"], {"notify": True, "agent": False, "mail": True})
+        # 2026-12-05 只增 mail（邮箱新邮件推送）：默认开、只认布尔、和其他开关互不影响
+        self.assertEqual(w.set_prefs({"mail": "no"})["mail"], True)
+        self.assertEqual(w.set_prefs({"mail": False}), {"notify": True, "agent": False, "mail": False})
+        self.assertEqual(w.prefs(), {"notify": True, "agent": False, "mail": False})
 
 
 class ScanTest(unittest.TestCase):

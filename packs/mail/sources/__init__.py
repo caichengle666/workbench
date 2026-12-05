@@ -61,9 +61,12 @@ class SyncResult(object):
 
 
 class SyncCtx(object):
-    """同步时适配器能用的东西：known(min/全部已缓存 key)、days/max 首次回填范围、deadline 总时限、cancelled() 账号被删时提前停。"""
+    """同步时适配器能用的东西：known(min/全部已缓存 key)、days/max 首次回填范围、deadline 总时限、cancelled() 账号被删时提前停。
+    quick（2026-12-05，只增）：后台定时同步（不是用户点的「立即同步」）= True，来源可以用短期缓存少发请求
+    （cloud-mail 15 秒档：地址列表缓存 10 分钟、「全部邮件」没权限的结论 30 分钟内不再试）。"""
 
-    def __init__(self, known_keys=(), days=30, max_msgs=500, deadline=None, cancelled=None, limits=None):
+    def __init__(self, known_keys=(), days=30, max_msgs=500, deadline=None, cancelled=None, limits=None, quick=False):
+        self.quick = bool(quick)
         self.known_keys = set(known_keys or ())
         self.days = days
         self.max_msgs = max_msgs

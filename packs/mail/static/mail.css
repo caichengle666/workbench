@@ -348,3 +348,10 @@
 .wbm .wbm-undo .wbm-btn{flex:none;background:transparent;border-color:rgba(255,255,255,.45);color:#fde68a;font-weight:600}
 .wbm .wbm-undo .wbm-btn:hover{border-color:#fde68a}
 @media (max-width:860px){.wbm-undo{bottom:calc(84px + env(safe-area-inset-bottom));width:calc(100vw - 24px);font-size:13px}.wbm-rd-f #wbmRdDel{margin-right:0}}
+/* 验证码条（2026-12-05）：读信弹窗顶部，识别到验证码时显示，一键复制 */
+.wbm-otp{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border:1px solid rgba(15,118,110,.35);border-radius:12px;background:rgba(15,118,110,.08)}
+.wbm-otp-l{font-size:13px;font-weight:600;color:#0f5f59}
+.wbm-otp-c{font:700 26px/1.15 ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;letter-spacing:.14em;color:#0b2f2c;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere}
+.wbm-otp-b{margin-left:auto;min-width:72px}
+[data-theme=dark] .wbm-otp{border-color:rgba(94,234,212,.4);background:rgba(45,212,191,.12)}
+[data-theme=dark] .wbm-otp-l{color:#99f6e4}[data-theme=dark] .wbm-otp-c{color:#f0fdfa}

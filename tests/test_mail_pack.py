@@ -1191,7 +1191,7 @@ class RouteAuthTest(Base):
         st, hd, raw = self.req("GET", "/?mode=mail&_wb_player_frame=1", xwb=False)
         self.assertEqual(st, 200)
         html = raw.decode("utf-8")
-        self.assertEqual(views.ASSET_VER, "20261203tc1")
+        self.assertEqual(views.ASSET_VER, "20261205mn1")
         self.assertIn('id="wbmPChips"', html)
         self.assertIn("/static/mail.js?v=" + views.ASSET_VER, html)
         self.assertIn("/static/mail.css?v=" + views.ASSET_VER, html)

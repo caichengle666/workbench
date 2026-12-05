@@ -27,7 +27,7 @@
   app.setAttribute("data-ready", "1");
 
   var S = { tab: app.getAttribute("data-tab") || "inbox", focus: app.getAttribute("data-focus") || "", accounts: [],
-    presets: [], intervals: [5], palette: [], settings: {}, items: [], more: false, acct: "", unread: false, q: "",
+    presets: [], intervals: [5], fastChoices: [15, 30, 60], palette: [], settings: {}, items: [], more: false, acct: "", unread: false, q: "",
     loading: false, cur: null, editing: null, pollT: 0, listT: 0, limit: 20, google: {}, gmailWay: "",
     box: /[?&]box=drafts(&|$)/.test(location.search) ? "drafts" : "", drafts: [], dcounts: {}, draft: null, dirty: false,
     dfocus: (/[?&]draft=(d[0-9a-f]{12})(&|$)/.exec(location.search) || [])[1] || "",
@@ -464,6 +464,11 @@
         (m.to_addr && cmAll(m.account) ? ' · 收件地址 <b class="wbm-to-b">' + esc(m.to_addr) + "</b>" :
           (m.to ? " · 收件人 " + esc(m.to.length > 80 ? m.to.slice(0, 80) + "…" : m.to) : "")) + (m.cc ? " · 抄送 " + esc(m.cc.slice(0, 60)) : "") + "</div>";
       var bar = "";
+      if (m.otp && /^[A-Za-z0-9]{4,8}$/.test(m.otp)) {   // 2026-12-05：识别到验证码，顶部醒目条 + 复制
+        bar += '<div class="wbm-otp" role="group" aria-label="验证码"><span class="wbm-otp-l">验证码</span>' +
+          '<b class="wbm-otp-c" id="wbmOtpCode">' + esc(m.otp) + '</b><button type="button" class="wbm-btn sm pri wbm-otp-b" id="wbmOtpCopy" data-code="' +
+          WBC.escAttr(m.otp) + '">复制</button></div>';
+      }
       if (m.body_error) { bar += '<div class="wbm-warn">' + esc(m.body_error) + "</div>"; }
       if (m.body_state === "partial") { bar += '<div class="wbm-warn">正文太长，只显示了前面一部分</div>'; }
       if (m.blocked > 0) { bar += '<div class="wbm-imgbar">已拦截 ' + m.blocked + ' 张远程图片（防追踪）<button type="button" class="wbm-btn sm" id="wbmShowImg">显示图片</button></div>'; }
@@ -493,7 +498,22 @@
     b.innerHTML = "";
     b.appendChild(f);
   }
+  function copyText(v) {   // navigator.clipboard 不可用 / 被拒时 textarea + execCommand 兜底
+    var old = function () {
+      var t = document.createElement("textarea"), ok = false;
+      t.value = v; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.top = "-1000px"; t.style.opacity = "0";
+      document.body.appendChild(t);
+      try { t.select(); t.setSelectionRange(0, v.length); ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(t);
+      if (ok) { toast("已复制"); } else { toast("没复制成，请长按验证码手动复制", true); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+      navigator.clipboard.writeText(v).then(function () { toast("已复制"); }, old);
+    } else { old(); }
+  }
   $("wbmRdBar").addEventListener("click", function (e) {
+    var cb = e.target && e.target.closest ? e.target.closest("#wbmOtpCopy") : null;
+    if (cb) { copyText(cb.getAttribute("data-code") || ""); return; }
     if (e.target && e.target.id === "wbmShowImg" && S.cur) {
       showBody(S.cur, true);
       e.target.parentNode.innerHTML = "已显示远程图片（发件人可能会知道你打开了这封邮件）";
@@ -1097,7 +1117,7 @@
   $("wbmSyncAll").addEventListener("click", function () { syncNow("", this); });
 
   function accountBody(a) {
-    var keys = ["id", "kind", "preset", "name", "color", "enabled", "interval", "user", "host", "port", "security", "base", "cm_address", "cm_all", "days", "max", "mark_read", "smtp_host", "smtp_port", "provider_set"];
+    var keys = ["id", "kind", "preset", "name", "color", "enabled", "interval", "fast", "notify", "user", "host", "port", "security", "base", "cm_address", "cm_all", "days", "max", "mark_read", "smtp_host", "smtp_port", "provider_set"];
     var o = {};
     keys.forEach(function (k) { if (a[k] !== undefined) { o[k] = a[k]; } });
     return o;
@@ -1220,8 +1240,9 @@
     var cols = S.palette.map(function (c) {
       return '<button type="button" class="wbm-col' + ((a ? a.color : S.palette[S.accounts.length % S.palette.length]) === c ? " on" : "") + '" data-c="' + c + '" style="background:' + c + '" aria-label="颜色 ' + c + '"></button>';
     }).join("");
-    var ivs = S.intervals.map(function (n) {
-      return '<option value="' + n + '"' + ((a ? a.interval : 5) === n ? " selected" : "") + ">" + (n < 60 ? n + " 分钟" : (n / 60) + " 小时") + "</option>";
+    var nm = a ? (a.notify || "code") : "code";
+    var nopts = [["code", "只推验证码（推荐）"], ["all", "全部新邮件"], ["off", "不推"]].map(function (x) {
+      return '<option value="' + x[0] + '"' + (nm === x[0] ? " selected" : "") + ">" + x[1] + "</option>";
     }).join("");
     var oa = !!(a && a.auth === "oauth");
     var h = field("邮箱类型", '<select id="wbmFPreset"' + (isNew ? "" : " disabled") + ">" + opts + "</select>") +
@@ -1249,7 +1270,9 @@
       field("显示名", inp("wbmFName", a && a.name, 'maxlength="20" placeholder="如：Gmail 工作"'), "列表和筛选里显示，用来区分多个账号") +
       field("分组", '<select id="wbmFProv">' + provOptions(a) + "</select>", "收件箱按邮箱类型筛选时归到哪一组；一般选「自动」") +
       '<div class="wbm-field"><span>颜色</span><div class="wbm-cols" id="wbmFCols">' + cols + "</div></div>" +
-      '<div class="wbm-row3">' + field("同步间隔", '<select id="wbmFIv">' + ivs + "</select>") +
+      field("新邮件推到手机", '<select id="wbmFNotify">' + nopts + "</select>",
+        "只推验证码：识别到验证码才推，通知标题直接显示码。要先在系统设置「手机通知」里开启设备，「邮件」开关打开") +
+      '<div class="wbm-row3">' + field("同步间隔", '<select id="wbmFIv"></select>', '<span id="wbmFIvH"></span>') +
       field("首次拉最近（天）", inp("wbmFDays", a ? a.days : 30, 'type="number" min="1" max="365" inputmode="numeric"')) +
       field("最多缓存（封）", inp("wbmFMax", a ? a.max : 500, 'type="number" min="10" max="2000" inputmode="numeric"')) + "</div>" +
       '<label class="wbm-check" id="wbmFMarkL"><input type="checkbox" id="wbmFMark"' + (a && a.mark_read ? " checked" : "") + "> 打开邮件时在服务器上也标为已读（默认只在工作台里标）</label>" +
@@ -1282,8 +1305,32 @@
     });
     formPreset(false);
   }
+  function ivOptions(cm) {   // cloud-mail 多 15 秒 / 30 秒 / 1 分钟（值 s15 …）；IMAP 只有分钟档（2026-12-05）
+    var a = S.editing, cur = "";
+    var sel = $("wbmFIv"), prev = sel.getAttribute("data-v");
+    if (prev) { cur = prev; }
+    else if (a) { cur = (a.kind === "cloudmail" && a.fast) ? "s" + a.fast : String(a.interval || 5); }
+    else { cur = cm ? "s" + (S.fastChoices[0] || 15) : "5"; }
+    if (!cm && cur.charAt(0) === "s") { cur = "5"; }
+    if (cm && !a && sel.getAttribute("data-kind") === "imap" && cur === "5") { cur = "s" + (S.fastChoices[0] || 15); }
+    var h = "";
+    if (cm) {
+      S.fastChoices.forEach(function (n) {
+        h += '<option value="s' + n + '"' + (cur === "s" + n ? " selected" : "") + ">" + (n < 60 ? n + " 秒" : (n / 60) + " 分钟") + "</option>";
+      });
+    }
+    S.intervals.forEach(function (n) {
+      h += '<option value="' + n + '"' + (cur === String(n) ? " selected" : "") + ">" + (n < 60 ? n + " 分钟" : (n / 60) + " 小时") + "</option>";
+    });
+    sel.innerHTML = h;
+    sel.setAttribute("data-kind", cm ? "cloudmail" : "imap");
+    sel.removeAttribute("data-v");
+    $("wbmFIvH").textContent = cm ? "cloud-mail 默认 15 秒" : "要马上收信点「立即同步」";
+  }
   function formPreset(changed) {
     var id = $("wbmFPreset").value, p = presetOf(id) || {}, cm = id === "cloudmail";
+    if ($("wbmFIv").options.length) { $("wbmFIv").setAttribute("data-v", $("wbmFIv").value); }
+    ivOptions(cm);
     var way = $("wbmFWay"), g = way && id === "gmail" && S.gmailWay === "google";
     if (way) {
       way.hidden = id !== "gmail";
@@ -1322,9 +1369,12 @@
     var id = $("wbmFPreset").value, cm = id === "cloudmail";
     var col = $("wbmFCols").querySelector(".wbm-col.on");
     var o = { kind: cm ? "cloudmail" : "imap", preset: id, name: $("wbmFName").value.trim(), color: col ? col.getAttribute("data-c") : "",
-      user: $("wbmFUser").value.trim(), password: $("wbmFPw").value, interval: +$("wbmFIv").value, days: +$("wbmFDays").value,
+      user: $("wbmFUser").value.trim(), password: $("wbmFPw").value, days: +$("wbmFDays").value, notify: $("wbmFNotify").value,
       max: +$("wbmFMax").value, enabled: $("wbmFOn").checked, mark_read: !cm && $("wbmFMark").checked,
       provider_set: $("wbmFProv") ? $("wbmFProv").value : "" };
+    var iv = $("wbmFIv").value;
+    if (iv.charAt(0) === "s") { o.fast = +iv.slice(1); o.interval = (S.editing && S.editing.interval) || 5; }
+    else { o.interval = +iv; if (cm) { o.fast = 0; } }
     if (cm) { o.base = $("wbmFBase").value.trim(); o.cm_address = $("wbmFAddr").value.trim(); o.cm_all = $("wbmFAll").checked; }
     if (id === "custom") { o.host = $("wbmFHost").value.trim(); o.port = +$("wbmFPort").value; o.security = $("wbmFSec").value; }
     if (!cm && !(S.editing && S.editing.auth === "oauth")) { o.smtp_host = $("wbmFSmtpH").value.trim(); o.smtp_port = +$("wbmFSmtpP").value || 0; }
@@ -1370,7 +1420,7 @@
   function loadAccounts() {
     return api("GET", "/api/mail/accounts").then(function (r) {
       if (r && r.ok) {
-        S.presets = r.presets || []; S.intervals = r.intervals || [5]; S.palette = r.palette || []; S.settings = r.settings || {};
+        S.presets = r.presets || []; S.intervals = r.intervals || [5]; S.fastChoices = r.fast_choices || [15, 30, 60]; S.palette = r.palette || []; S.settings = r.settings || {};
         S.accounts = r.accounts || S.accounts; S.cacheBytes = r.cache_bytes || 0; S.google = r.google || {};
         if (r.providers) { S.providers = r.providers; }
       }

@@ -42,6 +42,9 @@
   所以每个附件给 {filename, content, size, contentType, mimeType, type}，多于 10 个在本地就报错。
 
 - 令牌只放内存（不落盘），过期 / 401 自动重新登录一次再试；第二次还不行算认证失败。
+- 快速轮询（2026-12-05，账号可设 15 / 30 / 60 秒）：后台定时同步（ctx.quick）尽量每次只发 1 个请求——令牌本来就缓存在内存；
+  地址列表（/api/account/list）缓存 ADDR_TTL 秒；「全部邮件」被拒降级成 user 之后 ALL_RETRY 秒内不再先试 allEmail。
+  用户点「立即同步」/ 测试（ctx.quick=False）一律不用缓存，照原来的顺序重新查。
 - 增量：记下见过的最大 emailId，按「新的在前」翻页直到碰到它；首次只回填 days 天 / max_msgs 封。
 - 只认 https（本机 127.0.0.1 / localhost 例外，给自测用）；不跟重定向；单个响应最大 16MB。
 """
@@ -64,6 +67,9 @@ PAGE = 50
 PAGES_MAX = 40
 _tokens = {}                 # 账号 id -> (令牌, base, email, 密码指纹)：只在内存
 _tok_lock = threading.Lock()
+ADDR_TTL = 600               # 快速轮询时地址列表缓存多久（秒）
+ALL_RETRY = 1800             # 快速轮询时「全部邮件」没权限 / 没有这个接口的结论保留多久（秒）再重试
+_addrs = {}                  # 账号 id -> (时间, base, email, 密码指纹, rows)：只在内存
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -126,6 +132,7 @@ def _fp(secret):
 def forget_token(aid):
     with _tok_lock:
         _tokens.pop(aid, None)
+        _addrs.pop(aid, None)
 
 
 def _cm_time(s):
@@ -262,6 +269,19 @@ class CloudMailSource(Source):
             rows = rows.get("list") or []
         return [r for r in (rows or []) if isinstance(r, dict) and r.get("accountId") is not None and not r.get("isDel")]
 
+    def _addresses_cached(self, quick):
+        """快速轮询用：ADDR_TTL 内用上次的地址列表（同一个 base / 登录邮箱 / 密码）；否则重新查并记下。"""
+        key = (self.base, self.email, _fp(self.secret))
+        if quick:
+            with _tok_lock:
+                c = _addrs.get(self.aid)
+            if c and c[1:4] == key and time.time() - c[0] < ADDR_TTL:
+                return [dict(r) for r in c[4]]
+        rows = self._addresses()
+        with _tok_lock:
+            _addrs[self.aid] = (time.time(),) + key + ([dict(r) for r in rows],)
+        return rows
+
     def _pick(self, rows):
         want = self.address or self.email.lower()
         for r in rows:
@@ -385,7 +405,8 @@ class CloudMailSource(Source):
 
     def sync(self, state, ctx):
         state = dict(state or {})
-        rows = self._addresses()
+        quick = bool(getattr(ctx, "quick", False))
+        rows = self._addresses_cached(quick)
         want = want_all(self.cfg)
         try:
             hit = self._pick(rows)
@@ -396,7 +417,15 @@ class CloudMailSource(Source):
         if not hit and not want:
             raise SourceError("config", "这个 cloud-mail 用户名下还没有邮箱地址")
         cm_aid = int(hit["accountId"]) if hit else None
-        mode, note, items = self._first_page(want, cm_aid)
+        all_try = int(state.get("cm_all_try") or 0)
+        if (quick and want and cm_aid is not None and state.get("cm_mode") == "user" and state.get("cm_note")
+                and 0 <= time.time() - all_try < ALL_RETRY):
+            # 刚被拒过：快速轮询时先不再试 allEmail，直接按 user 取（1 个请求）；到点或用户点「立即同步」再试
+            mode, note, items = "user", str(state.get("cm_note") or ""), self._page("user", cm_aid, None)
+        else:
+            if want:
+                all_try = int(time.time())
+            mode, note, items = self._first_page(want, cm_aid)
         had = bool(state.get("done_initial") or state.get("max_id"))
         prev = state.get("cm_mode") if state.get("cm_mode") in _RANK else ("one" if had else mode)
         narrow = _RANK[mode] < _RANK[prev]
@@ -443,7 +472,8 @@ class CloudMailSource(Source):
         own = sorted({str(r.get("email") or "").strip().lower() for r in rows if r.get("email")})[:30]
         new_state = {"cm_account": cm_aid or 0, "max_id": max(top, last),
                      "done_initial": (not cut) if initial else True,
-                     "cm_mode": mode, "cm_want": "all" if want else "one", "cm_note": note[:300], "cm_own": own}
+                     "cm_mode": mode, "cm_want": "all" if want else "one", "cm_note": note[:300], "cm_own": own,
+                     "cm_all_try": all_try}
         if initial and cut:
             new_state["max_id"] = last   # 回填被打断：下一轮重来（已存的按 key 跳过）
         return SyncResult(out, new_state, unread, None, reset=reset, initial=initial)

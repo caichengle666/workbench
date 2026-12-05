@@ -692,9 +692,9 @@ class RouteTest(TrashBase):
         self.assertEqual(st, 200, r)
 
     def test_static_and_page(self):
-        self.assertEqual(views.ASSET_VER, "20261203tc1")
+        self.assertEqual(views.ASSET_VER, "20261205mn1")
         html = views.mail_html()
-        for k in ('id="wbmRdDel"', 'id="wbmUndo"', 'id="wbmUndoBtn"', "/static/mail.js?v=20261203tc1", "/static/mail.css?v=20261203tc1"):
+        for k in ('id="wbmRdDel"', 'id="wbmUndo"', 'id="wbmUndoBtn"', "/static/mail.js?v=20261205mn1", "/static/mail.css?v=20261205mn1"):
             self.assertIn(k, html)
         with open(os.path.join(os.path.dirname(mail_pack.__file__), "static", "mail.js"), encoding="utf-8") as fh:
             js = fh.read()

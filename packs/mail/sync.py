@@ -8,6 +8,11 @@
 - 每次同步有总时限（SYNC_BUDGET 秒），到点就把已拉到的先存下、游标停在连续拉完的位置，下一轮接着拉。
 - 新邮件（非首次回填）写盘后发事件 mail.received（每轮每账号最多 EVENTS_MAX 个，新的在前）。
 - 删账号时 cancel(id)：正在跑的同步会尽快停下，写库前再确认账号还在。
+- 快速轮询（2026-12-05，用户定：cloud-mail 缩到 15 秒）：cloud-mail 账号可选 15 / 30 / 60 秒（账号字段 fast，秒；0 = 用分钟档
+  interval；旧 cloud-mail 账号没有这个字段 = 15 秒）。IMAP 没有秒级档（用户定：照旧轮询，不做 IDLE）。
+  refresh() 每分钟一次之外，另有一个后台线程每 FAST_TICK 秒 fast_tick()，只踢到期的快速账号；它靠 refresh() 的心跳判断
+  本包还启用着（超过 BEAT_MAX 秒没心跳 = 包停用了，什么也不做）。同一账号仍由 _running 保证不并发。
+  后台定时同步传 SyncCtx(quick=True)，来源可以用短期缓存少发请求（cloud-mail 每轮尽量 1 个请求）；「立即同步」不用缓存。
 """
 import threading
 import time
@@ -22,6 +27,12 @@ BACKOFF_MAX = 3600
 AUTH_MIN_BACKOFF = 1800
 AUTH_PAUSE_AFTER = 3
 MAX_NEW_PER_SYNC = 1000
+FAST_CHOICES = (15, 30, 60)   # cloud-mail 的秒级档
+FAST_DEFAULT = 15
+FAST_MIN = 15
+FAST_TICK = 5
+BEAT_MAX = 180
+_fast = {"beat": 0.0, "thread": None}
 
 _lock = threading.Lock()
 _running = {}          # 账号 id -> 开始时间
@@ -60,6 +71,43 @@ def _save_sync(aid, patch):
     store.put_state(aid, s)
 
 
+def fast_s(acct):
+    """账号的秒级同步间隔：只有 cloud-mail 有；没设过（旧账号 / 乱值）= FAST_DEFAULT，0 = 用分钟档。"""
+    if (acct or {}).get("kind") != "cloudmail":
+        return 0
+    v = acct.get("fast")
+    if v == 0 and not isinstance(v, bool):
+        return 0
+    if isinstance(v, int) and not isinstance(v, bool) and v in FAST_CHOICES:
+        return v
+    return FAST_DEFAULT
+
+
+def interval_s(acct):
+    """实际同步间隔（秒）。"""
+    f = fast_s(acct)
+    if f:
+        return max(FAST_MIN, f)
+    try:
+        return max(60, int(acct.get("interval") or 5) * 60)
+    except (TypeError, ValueError):
+        return 300
+
+
+def reschedule(aid, acct=None):
+    """改了间隔：下一次同步不晚于「现在 + 新间隔」。"""
+    acct = acct or store.account(aid)
+    if not acct:
+        return
+    s = store.get_state(aid)
+    cur = dict(s.get("_sync") or {})
+    nxt = int(time.time()) + interval_s(acct)
+    if float(cur.get("next_at") or 0) > nxt:
+        cur["next_at"] = nxt
+        s["_sync"] = cur
+        store.put_state(aid, s)
+
+
 def due(acct, now=None):
     now = time.time() if now is None else now
     if not acct.get("enabled", True):
@@ -70,12 +118,15 @@ def due(acct, now=None):
     return now >= float(st.get("next_at") or 0)
 
 
-def kick(force=None):
-    """到点的（或 force 里点名的）账号各起一个同步线程。返回这次起了哪些账号。"""
+def kick(force=None, fast_only=False):
+    """到点的（或 force 里点名的）账号各起一个同步线程。返回这次起了哪些账号。
+    fast_only（2026-12-05）：只看秒级档的账号（快速调度线程用）。"""
     started = []
     for a in store.accounts():
         aid = a["id"]
         forced = bool(force) and aid in force
+        if fast_only and not forced and not fast_s(a):
+            continue
         if not forced and not due(a):
             continue
         if not forced and not a.get("enabled", True):
@@ -138,8 +189,42 @@ def keepalive(now=None):
     return started
 
 
+def fast_tick(now=None):
+    """快速调度的一跳：本包还在（refresh 心跳没断）就踢到期的秒级账号。返回起了哪些账号。"""
+    now = time.time() if now is None else now
+    if now - _fast["beat"] > BEAT_MAX:
+        return []
+    return kick(fast_only=True)
+
+
+def _fast_loop():
+    while True:
+        time.sleep(FAST_TICK)
+        try:
+            fast_tick()
+        except Exception as e:
+            print("[mail] 快速同步调度出错：%r" % (e,), flush=True)
+
+
+def ensure_fast():
+    """起快速调度线程（进程里只起一个）。"""
+    with _lock:
+        t = _fast["thread"]
+        if t is not None and t.is_alive():
+            return False
+        t = threading.Thread(target=_fast_loop, daemon=True, name="mail-fast-sync")
+        _fast["thread"] = t
+    t.start()
+    return True
+
+
 def refresh():
-    """r.refresh 的入口（每分钟）。出错只打日志。"""
+    """r.refresh 的入口（每分钟）。出错只打日志。顺带记心跳、确保快速调度线程在跑。"""
+    _fast["beat"] = time.time()
+    try:
+        ensure_fast()
+    except Exception as e:
+        print("[mail] 快速同步线程启动失败：%r" % (e,), flush=True)
     try:
         kick()
     except Exception as e:
@@ -151,7 +236,7 @@ def refresh():
 
 
 def _backoff(acct, fails, kind):
-    base = max(60, int(acct.get("interval") or 5) * 60)
+    base = max(FAST_MIN, interval_s(acct))
     wait = min(BACKOFF_MAX, base * (2 ** max(0, fails - 1)))
     if kind in ("auth", "reauth"):
         wait = max(wait, AUTH_MIN_BACKOFF)
@@ -204,7 +289,7 @@ def _sync_one(aid, forced):
         src = make(acct, secret)
         ctx = SyncCtx(known_keys=store.known_keys(aid), days=int(acct.get("days") or 30),
                       max_msgs=int(acct.get("max") or 500), deadline=time.time() + SYNC_BUDGET,
-                      cancelled=lambda: _is_cancelled(aid), limits={"max_new": MAX_NEW_PER_SYNC})
+                      cancelled=lambda: _is_cancelled(aid), limits={"max_new": MAX_NEW_PER_SYNC}, quick=not forced)
         cursor = {k: v for k, v in st.items() if k != "_sync"}
         res = src.sync(cursor, ctx)
     except SourceError as e:
@@ -229,14 +314,15 @@ def _sync_one(aid, forced):
     # 写缓存：游标 + 同步状态一起写（apply_sync 写游标，_sync 随后补上）
     res.state["_sync"] = dict(sync_st, last_try=now, last_ok=int(time.time()), last_error="", error_kind="",
                               fails=0, auth_fails=0, paused="",
-                              next_at=int(time.time()) + max(60, int(acct.get("interval") or 5) * 60),
+                              next_at=int(time.time()) + interval_s(acct),
                               partial=bool(res.state.get("done_initial") is False))
     new_ids = store.apply_sync(aid, res, lambda: bool(store.account(aid)) and not _is_cancelled(aid))
     if not store.account(aid):
         return False, "账号已删除", 0
     try:
-        store.prune(aid, max(10, int(acct.get("max") or 500)))
-        store.prune_total(int(store.settings().get("cache_mb") or 512) * 1024 * 1024)
+        if new_ids or res.reset or forced or not fast_s(acct):   # 秒级账号没新信时不用每 15 秒清一遍
+            store.prune(aid, max(10, int(acct.get("max") or 500)))
+            store.prune_total(int(store.settings().get("cache_mb") or 512) * 1024 * 1024)
     except Exception as e:
         print("[mail] 清理缓存出错：%r" % (e,), flush=True)
     if new_ids and not res.initial:

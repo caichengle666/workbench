@@ -44,6 +44,9 @@
      mail.trash（write，2026-12-03：删一封。IMAP 移到垃圾箱，能撤销，Agent 直接做（总开关关着时问）；cloud-mail 是永久删除，
      ask_if 让那一次 ask=delete 每次问；读邮件的闸门 _gate 同样管它：没允许读邮件时只能删交给它的那封）
 事件：mail.received（新邮件，首次回填不发）
+新邮件推到手机（2026-12-05，packs/mail/notify.py + otp.py）：账号字段 notify（off / code 只推验证码（默认）/ all），
+     cloud-mail 账号字段 fast（15 / 30 / 60 秒，0 = 用分钟档 interval；旧 cloud-mail 账号 = 15 秒）；
+     /api/mail/get 的 msg 多 otp（识别出的验证码，没有 = ""；只给浏览器页面，不进能力、事件、日志）
 首页卡片：pack:mail:unread（各账号合并的未读邮件；有待确认的 Agent 草稿时提示数量）
 """
 import re
@@ -55,7 +58,7 @@ import html as _html
 import json
 import secrets as _secrets
 
-from packs.mail import drafts, draftweb, oauth, provider, sanitize, sender, store, sync, trash, views, wizard
+from packs.mail import drafts, draftweb, notify, oauth, otp, provider, sanitize, sender, store, sync, trash, views, wizard
 from packs.mail.sources import SourceError, make, ERROR_LABEL
 from packs.mail.sources import imap as imap_src
 from packs.mail.sources import cloudmail as cm_src
@@ -140,8 +143,26 @@ def normalize_account(p, old=None, auth=None):
         color = next((c for c in store.PALETTE if c not in used), store.PALETTE[0])
     a["color"] = color.lower()
     a["enabled"] = p.get("enabled", old.get("enabled", True)) is not False
-    iv = _int(p.get("interval"), 1, 1440, 5)
+    iv = _int(p.get("interval", old.get("interval")), 1, 1440, 5)
     a["interval"] = min(store.INTERVALS, key=lambda x: abs(x - iv))
+    # 新邮件推到手机（2026-12-05）：没给这个字段 = 沿用原来的（旧账号没有 = 按 code，不写盘）；新账号默认 code
+    if "notify" in p:
+        if p.get("notify") not in notify.MODES:
+            raise ValueError("通知方式只能是：不推 / 只推验证码 / 全部新邮件")
+        a["notify"] = p["notify"]
+    elif old.get("notify") in notify.MODES:
+        a["notify"] = old["notify"]
+    elif not old:
+        a["notify"] = notify.DEFAULT_MODE
+    ofast = old.get("fast")
+    ofast = ofast if (kind == "cloudmail" and not isinstance(ofast, bool) and ofast in (0,) + sync.FAST_CHOICES) else None
+    fast = p["fast"] if "fast" in p else ofast   # 没给 = 沿用（旧账号没有 / 乱值 = 不写，按默认 15 秒）
+    if isinstance(fast, str) and fast.strip().isdigit():
+        fast = int(fast.strip())
+    if fast in (None, "") and not isinstance(fast, bool):
+        fast = None
+    if fast is not None and (isinstance(fast, bool) or not isinstance(fast, int) or fast not in (0,) + sync.FAST_CHOICES):
+        raise ValueError("秒级同步只能选 15 秒、30 秒或 1 分钟")
     a["days"] = _int(p.get("days"), 1, 365, 30)
     a["max"] = _int(p.get("max"), 10, 2000, 500)
     if kind == "imap":
@@ -167,6 +188,8 @@ def normalize_account(p, old=None, auth=None):
             if preset != "exmail" and "@" not in user:
                 raise ValueError("请填完整邮箱地址，如 name@%s" % (pr["domains"][0] if pr["domains"] else "example.com"))
         a["mark_read"] = p.get("mark_read") is True
+        if fast:
+            raise ValueError("IMAP 邮箱（Gmail / QQ / 163 等）没有秒级同步，最短 2 分钟；要马上收信可以点「立即同步」")
         # 发信服务器（2026-12-02，可空 = 按服务商 / 收信服务器推断；Google 登录的固定 smtp.gmail.com:465）
         sh = _s(p.get("smtp_host"), 253).lower()
         if sh and (not imap_src.HOST_RE.match(sh) or auth == "oauth"):
@@ -198,6 +221,11 @@ def normalize_account(p, old=None, auth=None):
         if addr and not re.fullmatch(r"[^\s@]{1,128}@[^\s@]{1,253}", addr):
             raise ValueError("要收取的邮箱地址格式不对（可以留空 = 登录邮箱）")
         a["cm_address"] = addr
+        # 秒级同步（2026-12-05，用户定 cloud-mail 默认 15 秒）：旧账号没有这个字段 = 15 秒（sync.fast_s，不写盘）
+        if fast is not None:
+            a["fast"] = fast
+        elif not old:
+            a["fast"] = sync.FAST_DEFAULT
         # 显示该服务下所有地址的邮件（2026-12-03）：新账号默认开；没给这个字段 = 沿用原来的（旧账号没有 = 按 want_all 推断，
         # 不写盘，保持「旧账号自动生效」）
         if "cm_all" in p:
@@ -250,6 +278,10 @@ def public_account(a, counts=None):
     keep = ("id", "kind", "preset", "name", "color", "enabled", "interval", "user", "host", "port", "security", "base",
             "cm_address", "days", "max", "mark_read", "created", "updated", "smtp_host", "smtp_port")
     out = {k: a.get(k) for k in keep if k in a}
+    out["notify"] = notify.mode_of(a)            # 2026-12-05：生效值（旧账号没有字段 = code）
+    out["interval_s"] = sync.interval_s(a)
+    if a.get("kind") == "cloudmail":
+        out["fast"] = sync.fast_s(a)
     out["preset_label"] = _preset_label(a)
     out.update(provider.public(a))   # provider / provider_label / provider_mark / provider_color / name_short …（2026-12-02）
     out["has_secret"] = store.has_secret(a["id"])
@@ -413,6 +445,7 @@ def api_get(h, u, q):
     out = _detail(m, amap)
     out["body_error"] = err
     out["blocked"] = api_body_info(m)
+    out["otp"] = otp.extract(m.get("subject"), m.get("text"), m.get("html")) or ""   # 2026-12-05：读信页顶部「复制」条
     h.send_json({"ok": True, "msg": out})
 
 
@@ -528,7 +561,8 @@ def api_accounts(h, u, q):
     if not _xwb(h):
         return
     h.send_json({"ok": True, "accounts": _accounts_public(), "presets": preset_info(), "settings": store.settings(),
-                 "intervals": list(store.INTERVALS), "palette": store.PALETTE, "limit": store.ACCOUNTS_MAX,
+                 "intervals": list(store.INTERVALS), "fast_choices": list(sync.FAST_CHOICES),
+                 "notify_modes": list(notify.MODES), "palette": store.PALETTE, "limit": store.ACCOUNTS_MAX,
                  "cache_bytes": store.cache_bytes(), "google": _google_public(h), "providers": provider.catalog()})
 
 
@@ -579,6 +613,8 @@ def api_save(h, p):
     cm_flip = bool(old) and a.get("kind") == "cloudmail" and cm_src.want_all(old) != cm_src.want_all(a)
     if cm_flip:
         sync.resume(a["id"])   # 开 / 关了「所有地址」：下一轮马上按新范围同步（变窄会清掉别的地址的缓存）
+    if old and sync.interval_s(old) != sync.interval_s(a):
+        sync.reschedule(a["id"], a)   # 改短了间隔：不用等原来排好的下一次（2026-12-05）
     if a.get("enabled"):
         sync.kick(force=[a["id"]] if (changed_login or cm_flip) else None)
     h.send_json({"ok": True, "account": public_account(a, store.counts()), "accounts": _accounts_public()})
@@ -1240,7 +1276,7 @@ def register(r):
     r.post("/api/mail/oauth/check", api_oauth_check)
     r.get(oauth.CALLBACK_PATH, api_oauth_callback)
     r.refresh(sync.refresh, order=70)
-    sync._listeners[:] = [_on_new]
+    sync._listeners[:] = [_on_new, notify.on_new]   # 事件 mail.received；新邮件推到手机（2026-12-05）
     S = lambda mx, desc="": {"type": "string", "max": mx, "desc": desc}   # noqa: E731
     acct = S(254, "账号 id、显示名或邮箱地址，可省 = 全部账号")
     lim = {"type": "integer", "min": 1, "max": 50, "desc": "最多几封，默认 20"}

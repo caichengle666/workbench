@@ -8,6 +8,7 @@ NIST GCM 向量做单测核对（tests/test_webpush.py）。
   推送服务回 404/410 表示订阅作废，自动删掉。
 - 后台线程每 3 秒看聊天历史文件的变化，不是用户本人发的新消息（Agent 回复、工作台提醒）就推送；
   失败只记在订阅上，不影响聊天。两类可在系统设置里分别开关：提醒（发件人「工作台」）、Agent 消息。
+  2026-12-05 只增第三类 mail（邮箱新邮件 / 验证码，邮箱包 packs/mail/notify.py 发之前看它；默认开）。
 - 同一会话的通知用同一个 tag / Topic，手机上新的替换旧的，不会一条会话刷满屏。
 """
 import base64
@@ -335,7 +336,7 @@ def public_key():
     return b64u(vapid()[1])
 
 
-DEFAULT_PREFS = {"notify": True, "agent": True}
+DEFAULT_PREFS = {"notify": True, "agent": True, "mail": True}   # mail：2026-12-05 只增（邮箱新邮件推送）
 
 
 def _load():
@@ -355,6 +356,12 @@ def _load():
 
 def _save(d):
     _write_json(_store_file(), d, private=True)
+
+
+def prefs():
+    """当前开关（2026-12-05，只增）：{"notify", "agent", "mail"}。"""
+    with _LOCK:
+        return dict(_load()["prefs"])
 
 
 def _public_sub(s):

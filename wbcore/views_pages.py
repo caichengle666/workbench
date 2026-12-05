@@ -56,6 +56,7 @@ function render(){var c=$("pu-card");if(!c||!S)return;
  c.querySelector(".widget-b").innerHTML='<div class="ak-row">'+btn+(subs.length?'<button data-pu="test">给全部设备发测试</button>':'')+'</div>'+hint()+
   '<div class="pu-prefs"><label><input type="checkbox" data-pp="notify"'+(p.notify!==false?' checked':'')+'> 工作台提醒（每早简报、待办、插件提醒…）</label>'+
   '<label><input type="checkbox" data-pp="agent"'+(p.agent!==false?' checked':'')+'> Agent 发来的消息</label>'+
+  '<label><input type="checkbox" data-pp="mail"'+(p.mail!==false?' checked':'')+'> 邮件（验证码 / 新邮件，各邮箱账号在「邮箱 → 账号 → 编辑」里选推哪些）</label>'+
   '<label><input type="checkbox" data-cn="on"'+(CN.on!==false?' checked':'')+'> 日程提醒通知（工作记录的提醒日期等），每天 <input type="time" data-cn="time" value="'+esc(CN.time||"09:00")+'" style="width:auto"> 推一次</label></div>'+
   '<div class="pu-devs">'+list+'</div><div class="ak-res" id="pu-res"></div>'+
   '<div class="ak-meta">点通知直接打开对应的聊天；同一个会话只留最新一条，不会刷满屏。开关对全部设备生效。</div>';

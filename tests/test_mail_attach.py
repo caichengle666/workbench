@@ -536,11 +536,11 @@ class AgentAttTest(AttBase):
 # ============================================================== 页面：版本号、截图（手机 / 桌面）
 class PageTest(AttBase):
     def test_asset_version_and_elements(self):
-        self.assertEqual(views.ASSET_VER, "20261203tc1")
+        self.assertEqual(views.ASSET_VER, "20261205mn1")
         st, hd, raw = self.req("GET", "/?mode=mail&_wb_player_frame=1", xwb=False)
         html = raw.decode("utf-8")
-        for k in ("wbmRdFwd", "wbmDfAtts", "wbmDfAdd", "wbmDfFiles", "wbmDfFile", "wbmFpMask", "/static/mail.js?v=20261203tc1",
-                  "/static/mail.css?v=20261203tc1"):
+        for k in ("wbmRdFwd", "wbmDfAtts", "wbmDfAdd", "wbmDfFiles", "wbmDfFile", "wbmFpMask", "/static/mail.js?v=20261205mn1",
+                  "/static/mail.css?v=20261205mn1"):
             self.assertIn(k, html)
 
     @unittest.skipIf(sync_playwright is None, "没有 playwright")
