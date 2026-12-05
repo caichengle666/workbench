@@ -23,6 +23,7 @@ import urllib.parse
 from http.server import ThreadingHTTPServer
 
 import app
+from tests import BROWSER_TZ, beijing_local_tz
 
 try:
     from playwright.sync_api import sync_playwright
@@ -373,6 +374,7 @@ class CalendarTodosTest(unittest.TestCase):
             self.assertTrue(body)
 
     @unittest.skipIf(sync_playwright is None, "Playwright is not installed")
+    @beijing_local_tz()
     def test_browser_analysis_is_explicit_safe_and_requires_confirmation(self):
         calls = {"analyze": 0, "confirm": 0}
         analysis_id = "e" * 32
@@ -402,7 +404,7 @@ class CalendarTodosTest(unittest.TestCase):
             }))
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium", args=["--no-sandbox"])
-            context = browser.new_context(viewport={"width": 390, "height": 844})
+            context = browser.new_context(viewport={"width": 390, "height": 844}, timezone_id=BROWSER_TZ)
             context.add_cookies([{"name": "wb_sess", "value": self.token, "url": self.base}])
             page = context.new_page()
             page.route("**/api/todos/analyze**", analysis_route)
@@ -428,6 +430,7 @@ class CalendarTodosTest(unittest.TestCase):
             browser.close()
 
     @unittest.skipIf(sync_playwright is None, "Playwright is not installed")
+    @beijing_local_tz()
     def test_browser_todo_badges_count_only_unfinished_and_update_on_completion(self):
         today = datetime.date.fromisoformat(app.bj_today())
         due_date = today.isoformat()
@@ -437,7 +440,7 @@ class CalendarTodosTest(unittest.TestCase):
         app.todo_set_done(completed["id"], True)
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium", args=["--no-sandbox"])
-            context = browser.new_context(viewport={"width": 390, "height": 844})
+            context = browser.new_context(viewport={"width": 390, "height": 844}, timezone_id=BROWSER_TZ)
             context.add_cookies([{"name": "wb_sess", "value": self.token, "url": self.base}])
             page = context.new_page()
             page.goto(self.base + "/?mode=home&_wb_player_frame=1", wait_until="domcontentloaded")
@@ -478,6 +481,7 @@ class CalendarTodosTest(unittest.TestCase):
             browser.close()
 
     @unittest.skipIf(sync_playwright is None, "Playwright is not installed")
+    @beijing_local_tz()
     def test_browser_create_safe_render_and_complete(self):
         today = datetime.date.fromisoformat(app.bj_today())
         next_year, next_month = (today.year + 1, 1) if today.month == 12 else (today.year, today.month + 1)
@@ -487,7 +491,7 @@ class CalendarTodosTest(unittest.TestCase):
         self.new_todo(title="当天删除失败事项", due_date=today.isoformat(), due_time="")
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium", args=["--no-sandbox"])
-            context = browser.new_context(viewport={"width": 390, "height": 844})
+            context = browser.new_context(viewport={"width": 390, "height": 844}, timezone_id=BROWSER_TZ)
             context.add_cookies([{"name": "wb_sess", "value": self.token, "url": self.base}])
             page = context.new_page()
             page.goto(self.base + "/?mode=home&_wb_player_frame=1", wait_until="domcontentloaded")

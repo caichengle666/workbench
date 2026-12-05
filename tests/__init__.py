@@ -43,3 +43,36 @@ def install_ext_demo(dest):
     bundle, data = b.build_bundle()
     b.install_dir(bundle, data, dest)
     return bundle
+
+
+# ---- 浏览器用例的「北京时区」（2026-12-06）----
+# 生产服务以 TZ=Asia/Shanghai 运行（systemd / compose），首页日历「今天」用的是进程本地日期 date.today()；
+# 待办 / 倒计时等用固定 UTC+8 的 wbcore.util.bj_today()。生产里两者恒相同，但沙箱 / CI 进程是 UTC，
+# 北京 0~8 点日历的「今天」比 bj_today() 早一天，浏览器用例就找不到当天的待办。
+# 浏览器用例用 BEIJING_TZ 包住：进程本地时区临时设为北京（模拟生产服务），浏览器上下文传
+# timezone_id=BROWSER_TZ（模拟用户手机）。用 POSIX 写法 "CST-8"，没有 tzdata 也生效。
+import contextlib as _contextlib
+import time as _time
+
+BROWSER_TZ = "Asia/Shanghai"
+
+
+class _BeijingLocalTZ(_contextlib.ContextDecorator):
+    def __enter__(self):
+        self._old = _os.environ.get("TZ")
+        _os.environ["TZ"] = "CST-8"
+        _time.tzset()
+        return self
+
+    def __exit__(self, *exc):
+        if self._old is None:
+            _os.environ.pop("TZ", None)
+        else:
+            _os.environ["TZ"] = self._old
+        _time.tzset()
+        return False
+
+
+def beijing_local_tz():
+    """上下文管理器 / 装饰器：期间进程本地时区为北京（UTC+8），结束后恢复。"""
+    return _BeijingLocalTZ()

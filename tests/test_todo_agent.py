@@ -25,6 +25,7 @@ os.environ["WB_STATE_DIR"] = _STATE
 atexit.register(shutil.rmtree, _STATE, True)
 import app  # noqa: E402
 from wbcore import todo_agent, todos  # noqa: E402
+from tests import BROWSER_TZ, beijing_local_tz  # noqa: E402
 from wbcore.plugins import capabilities, packs as ext, agent_tools as plugintools  # noqa: E402
 
 try:
@@ -281,6 +282,7 @@ class TodoAgentToolTest(_Base):
 
 @unittest.skipIf(sync_playwright is None or not os.path.exists("/usr/bin/chromium"), "Playwright/Chromium 不可用")
 class TodoAgentBrowserTest(_Base):
+    @beijing_local_tz()
     def test_agent_badge_in_day_popup(self):
         today = todos.bj_now().date().isoformat()
         todos.todo_agent_create("muse", {"title": "Agent 帮我记的事", "due_date": today, "due_time": "15:00"})
@@ -290,7 +292,8 @@ class TodoAgentBrowserTest(_Base):
         try:
             for theme in ("light", "dark"):
                 for w, h, m, tag in ((1280, 860, False, "desktop"), (390, 844, True, "mobile")):
-                    ctx = br.new_context(viewport={"width": w, "height": h}, is_mobile=m, has_touch=m, device_scale_factor=2 if m else 1)
+                    ctx = br.new_context(viewport={"width": w, "height": h}, is_mobile=m, has_touch=m, device_scale_factor=2 if m else 1,
+                                         timezone_id=BROWSER_TZ)
                     ctx.add_cookies([{"name": "wb_sess", "value": self.token, "domain": "127.0.0.1", "path": "/"}])
                     ctx.add_init_script("try{localStorage.setItem('wbp_theme','%s');localStorage.setItem('wb_bg_off','1')}catch(e){}" % theme)
                     page = ctx.new_page()
