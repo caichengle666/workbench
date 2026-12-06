@@ -30,8 +30,9 @@ _bg_lock = threading.Lock()
 _bg_state = {"running": False, "tried": 0.0}
 
 def _bg_today():
-    china_tz = timezone(timedelta(hours=8))
-    return datetime.now(timezone.utc).astimezone(china_tz).date().isoformat()
+    """壁纸「今天」：2026-12-06 起按用户设备时区（util.user_today，没上报 = 北京）。"""
+    from wbcore.util import user_today
+    return user_today()
 
 def _bg_load():
     try:

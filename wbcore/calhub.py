@@ -8,7 +8,7 @@ handler(args, ctx)：args = {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD"}（含两�
 单个来源出错或超时（SOURCE_TIMEOUT 秒）就跳过、记日志，不影响其他来源。来源 id = 能力名去掉 calendar.source. 前缀。
 Agent 看日程用汇总后的能力 calendar.list（各来源本身不单独作为 Agent 工具）。
 
-通知：日程项带 notify 的，当天 notify_time（默认 09:00，北京时间）起由内核统一发 webpush；每项每天只发一次，
+通知：日程项带 notify 的，当天 notify_time（默认 09:00，用户设备时区，2026-12-06 前是北京时间）起由内核统一发 webpush；每项每天只发一次，
 去重记录 data/calendar_notified.json（原子写 + 文件锁）。错过时间（重启、停机）当天之后补一次，过了当天不补。
 开关和时间存 data/calendar_notify.json，系统设置「手机通知」卡片里改。
 """
@@ -306,10 +306,10 @@ def _push(title, body, url, tag):
 
 
 def dispatch(now=None):
-    """到点（或错过后当天）把今天带 notify 的日程推一次；返回这次推了几项。now 是北京时间的 naive datetime。
+    """到点（或错过后当天）把今天带 notify 的日程推一次；返回这次推了几项。now 是用户设备时区的 naive datetime。
     同一个检查里还发事件 calendar.due（今天到期的 days_before=0、明天到期的 days_before=1），只在有启用的规则用它时才发，
     每项每天一次（data/calendar_emitted.json），和推送开关无关。"""
-    now = now or bj_now()
+    now = now or user_now()
     conf = notify_conf()
     try:
         want_events = bool(_rules.enabled_for(DUE_EVENT))
@@ -429,7 +429,7 @@ def start():
 
 # ---------------------------------------------------------------- 能力 calendar.list（Agent 和插件都用它看日程）
 def tool_list(params, ctx):
-    today = bj_now().date()
+    today = user_date()
     frm = str(params.get("from") or today.isoformat())
     to = str(params.get("to") or "")
     if not to and _date_ok(frm):
@@ -439,7 +439,7 @@ def tool_list(params, ctx):
     except ValueError as e:
         return 400, {"ok": False, "msg": str(e)}
     out = collect(start, end)
-    return 200, {"ok": True, "from": start.isoformat(), "to": end.isoformat(), "today": today.isoformat(),
+    return 200, {"ok": True, "from": start.isoformat(), "to": end.isoformat(), "today": today.isoformat(), "timezone": user_tz_label(),
                  "events": out["events"], "sources": out["sources"]}
 
 
@@ -454,7 +454,7 @@ def almanac_brief(d):
 
 
 def tool_almanac(params, ctx):
-    today = bj_now().date()
+    today = user_date()
     frm = params.get("date") or today.isoformat()
     to = params.get("to") or frm
     if not isinstance(frm, str) or not _date_ok(frm):
@@ -472,7 +472,7 @@ def tool_almanac(params, ctx):
     except Exception as e:
         print("[calendar] 黄历没算出来：%r" % e, flush=True)
         return 500, {"ok": False, "msg": "黄历暂时算不出来"}
-    return 200, {"ok": True, "today": today.isoformat(), "days": days}
+    return 200, {"ok": True, "today": today.isoformat(), "timezone": user_tz_label(), "days": days}
 
 def _date_ok(s):
     try:
@@ -485,7 +485,7 @@ def _date_ok(s):
 from wbcore import webpush  # noqa: E402
 from wbcore.plugins import packs as ext  # noqa: E402
 from wbcore.config import state_path  # noqa: E402
-from wbcore.util import bj_now  # noqa: E402
+from wbcore.util import user_date, user_now, user_tz_label  # noqa: E402
 from wbcore.work_records import work_records_load  # noqa: E402
 from wbcore.todos import todos_load  # noqa: E402
 from wbcore.cncal import countdown_load, lunar_almanac  # noqa: E402
@@ -498,7 +498,7 @@ caps.register("calendar.list", tool_list, caps.CORE, label="日程",
 caps.register("calendar.almanac", tool_almanac, caps.CORE, label="黄历",
               desc="查老黄历（首页日历同一份）：某天或一段日子的农历和「宜 / 忌」，返回 days:[{date, lunar, yi:[...], ji:[...]}]；"
                    "用户问哪天适合办某事、某天宜忌，或要帮用户挑日子时用。todos.create / todos.update 改日期的返回里已经带当天 almanac，不用另查",
-              schema={"date": {"type": "string", "max": 10, "desc": "YYYY-MM-DD，可省=今天（北京时间）"},
+              schema={"date": {"type": "string", "max": 10, "desc": "YYYY-MM-DD，可省=今天（用户设备时区）"},
                       "to": {"type": "string", "max": 10, "desc": "YYYY-MM-DD，可省=只查 date 那一天；含首尾最多 31 天"}})
 
 from wbcore.plugins import events as _events  # noqa: E402

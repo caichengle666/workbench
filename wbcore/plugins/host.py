@@ -1039,10 +1039,20 @@ def _timeout(pid):
     return RUN_TIMEOUT
 
 
+def _child_tz():
+    """子进程时区（2026-12-06）：用户最近上报的设备时区；没上报时照旧（服务进程的 TZ，没有就 Asia/Shanghai）。"""
+    try:
+        from wbcore.util import user_tz_env
+        tz = user_tz_env()
+    except Exception:
+        tz = None
+    return tz or os.environ.get("TZ") or "Asia/Shanghai"
+
+
 def _child_env(ddir):
     """子进程只拿最少的环境变量：工作台口令、令牌等环境变量一个都不给。"""
     env = {"PATH": os.environ.get("PATH") or "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8",
-           "HOME": ddir, "TZ": os.environ.get("TZ") or "Asia/Shanghai"}
+           "HOME": ddir, "TZ": _child_tz()}
     for k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "no_proxy", "NO_PROXY"):
         if os.environ.get(k):
             env[k] = os.environ[k]
@@ -1315,7 +1325,7 @@ def _parse_cron(s):
 
 def cron_due(s, t):
     """Cron 5 段；分/时/月必须匹配。日和星期遵循常见 Cron 规则：两者都受限时取 OR，否则由受限字段决定。
-    t 是 time.struct_time（本机时区，服务器为北京时间）。"""
+    t 是 time.struct_time（2026-12-06 起是用户设备时区的现在，见 _cron_loop；没上报 = 北京时间）。"""
     c = _parse_cron(s)
     if not c:
         return False
@@ -1338,7 +1348,8 @@ def _cron_loop():
     last = None
     while True:
         try:
-            now = time.localtime()
+            from wbcore.util import user_now
+            now = user_now().timetuple()   # 2026-12-06：按用户设备时区（原服务进程本地时区）
             key = time.strftime("%Y%m%d%H%M", now)
             if key != last:
                 last = key

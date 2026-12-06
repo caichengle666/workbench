@@ -170,7 +170,7 @@ class LoadingTest(_Base):
         self.assertEqual(st, 200)
         self.assertIn("javascript", r.getheader("Content-Type"))
         self.assertIn("window.WBC", body)
-        self.assertEqual(views_assets.WB_COMMON_VER, "20261204sel2")
+        self.assertEqual(views_assets.WB_COMMON_VER, "20261206tz1")
         self.assertIn('addEventListener("kicked"', body)
         self.assertIn("d.busy", body)
         self.assertIn("retry(5000 + Math.floor(Math.random() * 5000))", body)

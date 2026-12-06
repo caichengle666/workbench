@@ -965,7 +965,7 @@ class RulesBrowserTest(unittest.TestCase):
                 page.wait_for_function("id => !document.querySelector('.rl-row[data-id=\"' + id + '\"]')", arg=rid, timeout=5000)
                 self.assertIsNone(rules.get_rule(rid))
                 # 首页待办「联动建」标记
-                today = todos.bj_now().date().isoformat()
+                today = todos.user_now().date().isoformat()
                 todos.todo_agent_create("rule:r-0000abcd", {"title": "联动建的待办", "due_date": today})
                 page.goto(base + "/?mode=home&_wb_player_frame=1", wait_until="load")
                 if not page.locator("#calTable").is_visible():

@@ -337,15 +337,22 @@ def _row_public(r, amap):
             "to_addr": (cm_src.bare_addr(r.get("to_addr")) if a.get("kind") == "cloudmail" else "")}
 
 
+def _tzd():
+    from wbcore.util import user_tz_display
+    return user_tz_display()
+
+
 def _from_text(r):
     n, a = r.get("from_name") or "", r.get("from_addr") or ""
     return ("%s <%s>" % (n, a)) if n and a else (n or a or "（未知发件人）")
 
 
 def _bj(ts):
-    from datetime import datetime, timedelta, timezone
+    """邮件时间给 Agent 看：2026-12-06 起按用户设备时区（util.user_tzinfo，没上报 = 北京）。名字沿用。"""
+    from datetime import datetime
+    from wbcore.util import user_tzinfo
     try:
-        return datetime.fromtimestamp(int(ts), timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
+        return datetime.fromtimestamp(int(ts), user_tzinfo()).strftime("%Y-%m-%d %H:%M")
     except (TypeError, ValueError, OverflowError, OSError):
         return ""
 
@@ -1136,7 +1143,7 @@ EVENT_SCHEMA = {
     "subject": {"type": "string", "max": 500, "desc": "主题"},
     "snippet": {"type": "string", "max": 200, "desc": "正文开头一段"},
     "has_att": {"type": "boolean", "desc": "有没有附件"},
-    "date": {"type": "string", "max": 16, "desc": "时间（北京时间 YYYY-MM-DD HH:MM）"},
+    "date": {"type": "string", "max": 16, "desc": "时间（用户设备时区 YYYY-MM-DD HH:MM；没上报过时区 = 北京时间）"},
     "url": {"type": "string", "max": 80, "desc": "工作台里打开这封邮件的地址"},
 }
 EVENT_SAMPLE = {"id": "m0123456789abcdef0123456", "account": "a1b2c3d4", "account_name": "Gmail 工作",
@@ -1188,7 +1195,7 @@ def handoff_hook(conv, objects):
         atts = [x.get("name") for x in (m.get("atts") or []) if not x.get("inline")]
         text = (m.get("text") or "").strip()
         lines += ["── 邮件 %d ──" % i, "发件人：%s" % _from_text(m), "收件人：%s" % (m.get("to_addr") or a.get("user") or ""),
-                  "时间：%s（北京时间）· 账号：%s" % (_bj(m["date"]), a.get("name") or "")]
+                  "时间：%s（%s）· 账号：%s" % (_bj(m["date"]), _tzd(), a.get("name") or "")]
         if m.get("cc"):
             lines.append("抄送：%s" % m["cc"][:300])
         lines.append("主题：%s" % (m.get("subject") or "（无主题）"))

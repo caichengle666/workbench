@@ -190,6 +190,7 @@ POST_SKIP = (
     "/api/mail/draft/prepare", "/api/mail/oauth/", "/api/mail/account/test", "/api/mail/sync",
     "/api/rules/test", "/api/plugin-admin/draft-exec",
     "/api/agent-admin/rotate", "/api/agent-admin/public-url",
+    "/api/device-tz",   # 设备时区上报（2026-12-06）：每台设备打开页面都可能报，不广播
 )
 POST_TYPES = (
     ("/api/todos/", "todo"),

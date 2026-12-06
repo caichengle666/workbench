@@ -318,7 +318,7 @@ def agent_direct():
 
 
 def brief_hour():
-    """每早简报几点发（北京时间）：环境变量 WB_BRIEF_HOUR 优先，其次页面设置，默认 8 点。"""
+    """每早简报几点发（用户设备时区，2026-12-06 前是北京时间）：环境变量 WB_BRIEF_HOUR 优先，其次页面设置，默认 8 点。"""
     v = os.environ.get("WB_BRIEF_HOUR", "").strip()
     if v.isdigit() and 0 <= int(v) <= 23:
         return int(v)

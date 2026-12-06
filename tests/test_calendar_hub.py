@@ -27,7 +27,7 @@ import app  # noqa: E402
 from wbcore import calhub, work_records, todos  # noqa: E402
 from wbcore.plugins import capabilities, packs as ext, agent_tools as plugintools  # noqa: E402
 from wbcore.config import state_path  # noqa: E402
-from wbcore.util import bj_now  # noqa: E402
+from wbcore.util import user_now  # noqa: E402  服务端的「今天」= 用户设备时区（2026-12-06）
 from wbcore import cncal, views_pages  # noqa: E402
 from wbcore.cncal import countdown_save  # noqa: E402
 
@@ -277,7 +277,7 @@ class HubApiTest(_Base):
         st, html = self.req("GET", "/?mode=home&_wb_player_frame=1", xwb=False)
         self.assertEqual(st, 200)
         for s in ('id="calHubList"', 'id="calHubLegend"', "/static/calendar-hub.js?v=20261202ch4",
-                  "/static/calendar-hub.css?v=20261128ch1", "/static/calendar-todos.js?v=20261202ct13", 'id="calTodoList"'):
+                  "/static/calendar-hub.css?v=20261128ch1", "/static/calendar-todos.js?v=20261206ct14", 'id="calTodoList"'):
             self.assertIn(s, html)
         for path in ("/static/calendar-hub.js", "/static/calendar-hub.css"):
             conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=10)
@@ -288,7 +288,7 @@ class HubApiTest(_Base):
             self.assertEqual(r.status, 200, path)
 
     def test_agent_tool(self):
-        today = bj_now().date()
+        today = user_now().date()
         _wr(today.isoformat(), "客户戊", (today + timedelta(days=2)).isoformat())
         _wr(today.isoformat(), "客户己", (today + timedelta(days=30)).isoformat())
         rows = plugintools.tools("main")["tools"]
@@ -469,7 +469,7 @@ class CrossCallTest(_Base):
 @unittest.skipIf(sync_playwright is None or not os.path.exists("/usr/bin/chromium"), "Playwright/Chromium 不可用")
 class HubBrowserTest(_Base):
     def _shot(self, w, h, mobile, name):
-        today = bj_now().date()
+        today = user_now().date()
         d1 = today.replace(day=3 if today.day != 3 else 4)
         d2 = today.replace(day=18 if today.day != 18 else 19)
         rec = _wr(today.isoformat(), "华东客户 报价跟进", d1.isoformat())

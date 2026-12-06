@@ -17,7 +17,7 @@ def notify_post(text, idempotency_key=None):
 
 def build_brief():
     """每早简报：标题 + 已启用插件包各自的一段（各包自己登记的摘要），某段出错就跳过。"""
-    parts = [f"☀️ 每早简报 · {bj_now().strftime('%m月%d日')}"]
+    parts = [f"☀️ 每早简报 · {user_now().strftime('%m月%d日')}"]
     for it in ext.items("brief"):
         try:
             parts += [x for x in (it["fn"]() or []) if x]
@@ -45,7 +45,7 @@ def task_brief():
     """派给 Agent 的每条任务都附带这段：工作台此刻的数据摘要（同每早简报，只读缓存，不另外请求）。"""
     b = build_brief()
     lines = b.split("\n")[1:]
-    return ("【工作台实时数据 · %s】\n" % bj_now().strftime("%m-%d %H:%M") + "\n".join(lines)) if lines else ""
+    return ("【工作台实时数据 · %s】\n" % user_now().strftime("%m-%d %H:%M") + "\n".join(lines)) if lines else ""
 
 
 def _agentq_loop():
@@ -61,7 +61,7 @@ def _todo_reminder_loop():
     """只检查日历待办；较短轮询延迟不改变旧插件提醒/简报的调度频率。"""
     while True:
         try:
-            dispatch_todo_reminders(notify_post, bj_now())
+            dispatch_todo_reminders(notify_post, user_now())
         except Exception as e:
             print("[todos] 提醒循环出错：%r" % e, flush=True)
         time.sleep(30)
@@ -76,7 +76,7 @@ def _notify_loop():
                     it["fn"](state)
                 except Exception as e:
                     print("[packs] 提醒出错：%r" % e, flush=True)
-            now = bj_now()
+            now = user_now()
             bh = brief_hour()
             if bh <= now.hour < bh + 3 and state.get("brief_day") != now.date().isoformat() and brief_ready():
                 if notify_post(build_brief()):
@@ -121,5 +121,5 @@ from wbcore.plugins import events, packs as ext
 from wbcore.agent import AQ
 from wbcore.chat import chat_append
 from wbcore.config import NOTIFY_FILE, NOTIFY_SENDER, brief_hour, notify_agent
-from wbcore.util import _load_json_file, _save_json_file, bj_now
+from wbcore.util import _load_json_file, _save_json_file, user_now
 from wbcore.todos import dispatch_todo_reminders

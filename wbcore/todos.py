@@ -8,14 +8,15 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 
 from wbcore.config import STATE_DIR
-from wbcore.util import bj_now
+from wbcore.util import bj_now  # noqa: F401  保留兼容（2026-12-06 起内部用 user_now）
+from wbcore.util import user_now, user_tz_display, user_tzinfo
 from wbcore.util import fingerprint as _fp
 
 TODOS_FILE = os.path.join(STATE_DIR, "todos.json")
 TODOS_LOCK = os.path.join(STATE_DIR, "todos.lock")
 MAX_TODOS = 5000
 TITLE_LIMIT = 300
-_BEIJING = timezone(timedelta(hours=8))
+_BEIJING = timezone(timedelta(hours=8))   # 旧常量保留；2026-12-06 起日期 / 提醒按用户设备时区（util.user_tzinfo()）
 _ID_RE = re.compile(r"[0-9a-f]{32}\Z")
 _MONTH_RE = re.compile(r"(\d{4})-(\d{2})\Z")
 _TIME_RE = re.compile(r"\d{2}:\d{2}\Z")
@@ -286,8 +287,8 @@ def _agent_by(aid):
 
 
 def _today_start_ts(now=None):
-    cur = _beijing_datetime(now)
-    return int(cur.replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=_BEIJING).timestamp())
+    cur = _user_datetime(now)
+    return int(cur.replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=user_tzinfo()).timestamp())
 
 
 def agent_created_today(aid, rows=None, now=None):
@@ -299,7 +300,7 @@ def agent_created_today(aid, rows=None, now=None):
 
 def todo_agent_create(aid, payload, now=None, limit=AGENT_CREATE_PER_DAY):
     """Agent（或联动规则 rule:<id>、第一方包 pack:<id>）新建一条待办（能力 todos.create）。校验同用户新建；标 created_by；
-    每个来源每天（北京时间自然日）最多 limit 条，计数和写入在同一把锁里。超额抛 OverflowError。"""
+    每个来源每天（用户设备时区的自然日）最多 limit 条，计数和写入在同一把锁里。超额抛 OverflowError。"""
     by = _agent_by(aid)
     if not isinstance(payload, dict):
         raise ValueError("参数要是对象")
@@ -432,7 +433,7 @@ def todo_undo_update(rid, fp, before):
 
 def todo_analysis_calendar_context(today=None, days=180, limit=160):
     """为 Agent 提供有限范围内、未完成的日历待办；返回的内容只用于建议，不会写入。"""
-    start = date.fromisoformat(_date_value(today or bj_now().date().isoformat(), "today"))
+    start = date.fromisoformat(_date_value(today or user_now().date().isoformat(), "today"))
     end = start + timedelta(days=max(1, min(365, int(days))))
     rows = [row for row in todos_load() if not row["done"] and row["due_date"]
             and (start - timedelta(days=30)).isoformat() <= row["due_date"] <= end.isoformat()]
@@ -579,19 +580,23 @@ def todos_query(month=""):
     return {"todos": sorted(planned, key=_sort_key), "unplanned": sorted(unplanned, key=_sort_key), "month": month}
 
 
-def _beijing_datetime(value):
+def _user_datetime(value):
+    """「现在」→ 用户设备时区的 naive datetime（2026-12-06 前是北京时间）。naive 的按用户时区理解。"""
     if value is None:
-        value = bj_now()
+        value = user_now()
     if not isinstance(value, datetime):
         raise ValueError("当前时间格式不正确")
     if value.tzinfo is not None:
-        value = value.astimezone(_BEIJING).replace(tzinfo=None)
+        value = value.astimezone(user_tzinfo()).replace(tzinfo=None)
     return value
+
+
+_beijing_datetime = _user_datetime   # 旧名字留着
 
 
 def dispatch_todo_reminders(notify_fn, now=None):
     """派发已到点但尚未成功投递的提醒；同一提醒带稳定 key，可在重启后安全重试。"""
-    current = _beijing_datetime(now)
+    current = _user_datetime(now)
     lock = _file_lock(exclusive=True)
     try:
         rows = _read_unlocked()
@@ -606,7 +611,7 @@ def dispatch_todo_reminders(notify_fn, now=None):
             due = ""
             if row["due_date"]:
                 due = "\n到期：" + row["due_date"] + (" " + row["due_time"] if row["due_time"] else "（全天）")
-            reminder_text = reminder.strftime("%Y-%m-%d %H:%M") + "（北京时间）"
+            reminder_text = reminder.strftime("%Y-%m-%d %H:%M") + "（%s）" % user_tz_display()
             text = "⏰ 日历待办提醒\n" + row["title"] + "\n提醒时间：" + reminder_text + due
             key = "todo-reminder:%s:%s" % (row["id"], row["reminder_at"])
             try:
@@ -615,7 +620,7 @@ def dispatch_todo_reminders(notify_fn, now=None):
                 print("[todos] 提醒投递失败：%r" % exc, flush=True)
                 delivered = False
             if delivered:
-                stamp = current.replace(tzinfo=_BEIJING).timestamp()
+                stamp = current.replace(tzinfo=user_tzinfo()).timestamp()
                 row["reminder_sent_at"] = max(1, int(stamp))
                 changed = True
                 sent += 1

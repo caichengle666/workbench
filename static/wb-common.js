@@ -9,7 +9,8 @@
  *   WBC.post(url, body, opts)     = api("POST", url, body || {}, opts)
  *   WBC.xhr(method, url, body, cb, opts) 回调式（要 abort / 原始字节上传时用）：cb(json 或 {ok:false,msg}, status)，返回 XHR；
  *       POST 才带 Content-Type（opts.ctype，默认 JSON）和 X-WB；opts.raw 时 body 原样发
- *   WBC.two(n) 补零两位；WBC.ymd(d) "YYYY-MM-DD"；WBC.hm(d) "HH:MM"（d 省略 = 现在）
+ *   WBC.two(n) 补零两位；WBC.ymd(d) "YYYY-MM-DD"；WBC.hm(d) "HH:MM"（d 省略 = 现在，浏览器本地时间 = 设备系统时间）
+ *   WBC.devTz()                   {tz: IANA 名或 "", offset: 分钟，东为正}；页面载入时自动报给 POST /api/device-tz（2026-12-06，见文件末尾）
  *   —— 下拉列表（2026-12-04）—— 自动生效：桌面鼠标点单选 <select> 弹毛玻璃列表（跟主题、透壁纸），选了照常 input/change；要原生列表的 select 加 data-native
  *   —— 实时更新（2026-12-02，docs/PLUGIN_DEV.md §20）——
  *   WBC.onData(types, fn)         别处（Agent、联动规则、撤销、另一台设备 / 标签页、后台任务）改了数据时回调 fn(changes)；
@@ -540,6 +541,39 @@
   }
   try { selInit(); } catch (e) {}
 
+  /* ================= 设备时区（2026-12-06）=================
+   * 「今天 / 现在」以这台手机 / 电脑的系统时间为准：页面上自己算的日期一律用浏览器本地时间（ymd / hm）；
+   * 服务端也要知道（待办到点提醒、日程通知、简报、Agent 的 today、首屏），所以把设备时区报上去：
+   * 页面 head 里有 <meta name="wb-tz" content="生效偏移分钟|上次上报的 IANA 名|服务器出页时的今天|1=可重载">，
+   * 和本机不一样就 POST /api/device-tz {tz, offset}（offset = -getTimezoneOffset()，东为正）；
+   * 服务器真的改了、且出页的「今天」和本机今天不同（首屏按旧时区画的），重载一次本页（sessionStorage 防循环）。 */
+  function devTz() {
+    var n = "", off = 0;
+    try { n = (window.Intl && Intl.DateTimeFormat && Intl.DateTimeFormat().resolvedOptions().timeZone) || ""; } catch (e) { n = ""; }
+    try { off = -(new Date().getTimezoneOffset()); } catch (e2) { off = 0; }
+    if (typeof off !== "number" || isNaN(off)) { off = 0; }
+    return { tz: String(n || "").slice(0, 64), offset: Math.round(off) };
+  }
+  function ss(k, v) { try { if (v === undefined) { return sessionStorage.getItem(k); } sessionStorage.setItem(k, v); } catch (e) {} return null; }
+  function tzSync() {
+    if (!hasDoc || !window.fetch || !document.querySelector) { return; }
+    var m = document.querySelector('meta[name="wb-tz"]');
+    if (!m) { return; }
+    var p = String(m.getAttribute("content") || "").split("|"), d = devTz(), today = ymd();
+    var same = (parseInt(p[0], 10) === d.offset) && (!d.tz || d.tz === (p[1] || ""));
+    if (same) { return; }
+    var key = d.tz + "|" + d.offset + "|" + today;
+    if (ss("wb_tz_sent") === key) { return; }   /* 本标签页已经报过这一个（服务器存不上时也不反复报） */
+    ss("wb_tz_sent", key);
+    api("POST", "/api/device-tz", { tz: d.tz, offset: d.offset }, { soft: 1 }).then(function (r) {
+      if (!r || !r.ok || !r.changed || p[3] !== "1" || !p[2] || p[2] === today) { return; }
+      if (ss("wb_tz_rl") === key) { return; }
+      ss("wb_tz_rl", key);
+      try { location.reload(); } catch (e) {}
+    });
+  }
+  try { tzSync(); } catch (e) {}
+
   window.WBC = { esc: esc, escAttr: esc, toast: toast, api: api, post: post, xhr: xhr, two: two, ymd: ymd, hm: hm,
-    onData: onData, clientId: clientId, staleBar: staleBar, byText: byText, _live: LIVE };
+    devTz: devTz, onData: onData, clientId: clientId, staleBar: staleBar, byText: byText, _live: LIVE };
 })();

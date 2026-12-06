@@ -578,7 +578,9 @@ if(WBC.onData){WBC.onData(["plugin","plugin:*","settings"],function(){window.__w
 CAL_JS = r"""<script>(function(){
 var C=window.__CAL;if(!C){return;}
 var tb=document.getElementById("calTable"),alm=document.getElementById("calAlm"),tt=document.getElementById("calTitle");
-var T=C.today.split("-").map(Number),M=C.month,sel=(M.y===T[0]&&M.m===T[1])?T[2]:1;
+/* 「今天」以这台设备的系统时间为准（2026-12-06）：浏览器本地日期；C.today 只是服务器出页时按上报时区算的，取不到本地日期才用 */
+function localT(){var s=(window.WBC&&WBC.ymd)?WBC.ymd():C.today;return String(s||C.today).split("-").map(Number);}
+var T=localT(),M=C.month,sel=(M.y===T[0]&&M.m===T[1])?T[2]:1;
 function selectedDate(){return M.y+"-"+(M.m<10?"0":"")+M.m+"-"+(sel<10?"0":"")+sel;}
 function calendarChanged(){window.dispatchEvent(new CustomEvent("wb-calendar-change",{detail:{date:selectedDate(),year:M.y,month:M.m,day:sel}}));}
 window.WBCalendar={getSelectedDate:selectedDate,goDate:goDate};
@@ -606,6 +608,10 @@ var busy=false;function go(dir){if(busy){return;}var y=M.y,m=M.m;if(dir===0){y=T
 busy=true;fetch("/api/calendar?y="+y+"&m="+m).then(function(r){return r.json();}).then(function(d){if(d&&d.ok){M=d.month;sel=(M.y===T[0]&&M.m===T[1])?T[2]:1;grid();}}).catch(function(){}).then(function(){busy=false;});}
 Array.prototype.forEach.call(document.querySelectorAll(".cal-nav button"),function(b){b.addEventListener("click",function(ev){ev.stopPropagation();go(parseInt(b.getAttribute("data-cal"),10));});b.addEventListener("mousedown",function(ev){ev.stopPropagation();});});
 grid();
+/* 出页时服务器的月份和本机「今天」不是同一个月（时区不同 / 跨月零点）：取本机今天所在的月；页面开着过了零点也跟着换「今天」 */
+if(M.y!==T[0]||M.m!==T[1]){go(0);}
+setInterval(function(){var n=localT();if(n[0]===T[0]&&n[1]===T[1]&&n[2]===T[2]){return;}var was=(M.y===T[0]&&M.m===T[1]&&sel===T[2]);T=n;
+if(M.y===T[0]&&M.m===T[1]){if(was){sel=T[2];}grid();}else if(was){go(0);}},60000);
 })();</script>"""
 
 AG_JS = r"""<script>(function(){var box=document.querySelector(".ag-row");if(!box||!window.fetch){return;}function upd(){if(document.hidden){return;}fetch("/api/chat/agents",{credentials:"same-origin",headers:{"X-WB":"1"}}).then(function(r){return r.json();}).then(function(d){if(!d||!d.ok){return;}(d.agents||[]).forEach(function(a){var row=document.querySelector('.ag-row[data-id="'+String(a.id).replace(/["\\]/g,"")+'"]');if(!row){return;}var off=a.status==="offline",av=row.querySelector(".ag-av"),dot=row.querySelector(".ag-av .dot"),tag=row.querySelector(".ag-off"),st=row.querySelector(".ag-st");if(av){av.classList.toggle("off",off);if(off){av.setAttribute("title","已掉线");}else{av.removeAttribute("title");}}if(dot){dot.className="dot "+(a.status==="live"?"ok":(off?"bad":"warn"));}if(tag){if(off){tag.removeAttribute("hidden");}else{tag.setAttribute("hidden","");}}if(st){st.textContent=String(a.statusText||"").split("·")[0].trim();}});}).catch(function(){});}setInterval(upd,30000);document.addEventListener("visibilitychange",function(){if(!document.hidden){upd();}});})();(function(){document.addEventListener("click",function(e){var kr=e.target&&e.target.closest?e.target.closest("#kpiRow"):null;if(kr&&!kr.classList.contains("shown")){e.preventDefault();kr.classList.add("shown");kr.removeAttribute("title");}},true);})();(function(){var b=document.getElementById("agBtn");if(!b){return;}var i=document.getElementById("agInput"),s=document.getElementById("agSel"),m=document.getElementById("agMsg");

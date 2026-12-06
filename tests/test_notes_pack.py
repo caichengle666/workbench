@@ -622,7 +622,7 @@ class RecordsMergedTest(NotesBase):
     def test_work_filters(self):
         self._wr(customer_project="甲公司", category="客户跟进", work_date="2026-11-01", reminder_date="2020-01-01")
         self._wr(customer_project="乙项目", category="报价", work_date="2026-11-15", reminder_date="")
-        self._wr(customer_project="甲公司", category="报价", work_date="2026-11-25", reminder_date=app.bj_today())
+        self._wr(customer_project="甲公司", category="报价", work_date="2026-11-25", reminder_date=app.user_today())
         self.save(body="普通灵感")
         g = lambda qs: self.js("GET", "/api/jot/list?cat=work&" + qs)[1]
         r = g("")

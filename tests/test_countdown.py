@@ -60,6 +60,7 @@ class CountdownTest(unittest.TestCase):
 
     def test_custom_items_and_topbar(self):
         # 服务端按北京时间算「今天」（wbcore.util.bj_today），测试也必须用同一个日期。
+        # 2026-12-06 起服务端用 user_today()（用户设备时区）；这里的服务进程是独立子进程、没有浏览器上报，= 北京，所以仍等于 bj_today()。
         # 原来用 date.today()（机器本地时区，CI/沙箱是 UTC）：北京 0~8 点两边差一天，
         # 「已过 2」会变成「已过 3」、「距交货 3 天」变成 2 天，测试在这段时间必挂。
         today = date.fromisoformat(bj_today())

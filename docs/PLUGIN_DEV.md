@@ -229,7 +229,7 @@ data/plugins/<id>/      ← 插件运行数据，由内核管理，和代码分�
 | `provides` | 否 | 能力列表（最多 30 个），见下表 |
 | `emits` | 否 | 事件列表（最多 20 个），见下表；插件里用 `ctx.emit` 发（§4），页面用 `WB.emit`（§2.3） |
 | `calendar` | 否 | `{"label": "日历里显示的来源名", "color": "#rrggbb"}`（都可省）。写了就有日程来源 `calendar.source.<id>`，内核调 `handle(ctx, "calendar.source.<id>", {"from", "to"})`（§3），结果进首页日历和 Agent 的 `calendar.list`；日程项格式见 §12 |
-| `schedule` | 否 | 5 段 cron（分 时 日 月 周）；插件启用后由当前 cron 调度调用 `run(ctx)`，不是持久化任务队列：按服务器本地时区每分钟检查一次，单进程、尽力而为，错过的时点不补跑，上一次还没跑完就跳过这一次 |
+| `schedule` | 否 | 5 段 cron（分 时 日 月 周）；插件启用后由当前 cron 调度调用 `run(ctx)`，不是持久化任务队列：按用户设备时区（§22；没上报 = 北京时间）每分钟检查一次，单进程、尽力而为，错过的时点不补跑，上一次还没跑完就跳过这一次 |
 | `timeout` | 否 | `{"run": 秒}`：定时任务 `run(ctx)` 的时限（1–600，默认 60）。能力的时限写在 `provides[].timeout` |
 | `source` | 否 | 配置型数据源（不写代码），自动有只读能力 `<id>.source`，见 2.2 |
 | `menu` | 否 | 插件页顶部分段里的入口（侧栏只有一级的「插件」，不给每个插件挂子菜单，见 2.4）。不写 = 用 `name` 当名字；`{"title": "拜访", "order": 60}` 改名字（≤12 字）和顺序（小的在前，默认 50）；`false` = 不出现在分段里 |
@@ -317,14 +317,15 @@ WB.emit("added", {id: "v-1", customer: "华东客户"});     // 发自己在 emi
 | `WBC.api(method, url, body, opts)` | `fetch` 封装，自动带 `X-WB: 1` 和 `credentials: same-origin`，有 body 才带 JSON 头；返回 Promise<JSON>。非 2xx / 不是 JSON / 断网 → reject `Error`，带 `status`（断网 0）、`message`（优先服务端 `msg`）、`data`。`opts.strict`：JSON 的 `ok!==true` 也 reject；`opts.soft`：从不 reject（能解析就给 JSON，否则 `{ok:false,msg,status}`）；`opts.fail`/`opts.net` 改默认文字；`opts.cache` |
 | `WBC.post(url, body, opts)` | `api("POST", url, body \|\| {}, opts)` |
 | `WBC.xhr(method, url, body, cb, {raw, ctype, net})` | 回调式，返回 XHR（要 `abort()` 时用）；`cb(json 或 {ok:false,msg}, status)` |
-| `WBC.two(n)` / `WBC.ymd(d)` / `WBC.hm(d)` | 补零两位 / `YYYY-MM-DD` / `HH:MM`（本机时区，`d` 省略=现在） |
+| `WBC.two(n)` / `WBC.ymd(d)` / `WBC.hm(d)` | 补零两位 / `YYYY-MM-DD` / `HH:MM`（本机时区，`d` 省略=现在）。页面上的「今天」就用 `WBC.ymd()`（= 设备系统时间，2026-12-06） |
+| `WBC.devTz()` | （2026-12-06）`{tz: IANA 名或 "", offset: 分钟，东为正}`；页面载入时 WBC 自动把它报给服务器，插件不用管 |
 | `WBC.onData(types, fn)` | （2026-12-02）别处改了数据时回调，见 §20。返回取消函数 |
 | `WBC.clientId()` | 本标签页的 id（同源写请求自动带请求头 `X-WB-Client`，见 §20） |
 | `WBC.staleBar(host, opts)` / `WBC.byText(changes)` | 「这条刚被 X 改过 · 载入最新」提示条 / 谁改的，见 §20.4 |
 
 **怎么用**：第一方包和内核页面直接 `WBC.xxx`，不要再自己写 `esc`/`api`/`toast`/`post`；想少改代码可以留一个薄别名（`function esc(s){return WBC.esc(s)}`）。改了 `wb-common.js` 要同步 `views_assets.WB_COMMON_VER` 和 `pluginui.SDK_JS` 里的 `CV`。
 
-**页面插件能不能用**：能，但要自己引：`<script src="/static/wb-common.js?v=20261202lv2"></script>`（`/static/` 公开）。正式页面同源、有登录态，`WBC.api` 可以调工作台接口；草稿预览在沙箱里（`connect-src 'none'`、没登录态），`esc`/`toast`/日期能用，`WBC.api` 一定失败——调能力始终用 `WB.call`。
+**页面插件能不能用**：能，但要自己引：`<script src="/static/wb-common.js?v=20261206tz1"></script>`（`/static/` 公开）。正式页面同源、有登录态，`WBC.api` 可以调工作台接口；草稿预览在沙箱里（`connect-src 'none'`、没登录态），`esc`/`toast`/日期能用，`WBC.api` 一定失败——调能力始终用 `WB.call`。
 
 ### 2.4 导航规矩（全站统一，插件也照这个来）
 
@@ -768,12 +769,12 @@ def register(r):
 |---|---|---|
 | `id` | 是 | `[A-Za-z0-9_.:-]{1,128}`，同一来源里唯一；通知去重按「来源 + id」，所以同一件事的 id 要稳定 |
 | `date` | 是 | `YYYY-MM-DD`，必须落在 `from`–`to` 内（范围外的丢掉） |
-| `time` | 否 | `HH:MM`（北京时间）；不合格当成全天 |
+| `time` | 否 | `HH:MM`（用户设备时区，见 §22；没上报时 = 北京时间）；不合格当成全天 |
 | `title` | 是 | ≤200 字，控制字符去掉；空的丢掉 |
 | `kind` | 否 | 小写字母开头 ≤20 位（`work`、`todo`、`overhaul`…），不合格当 `event` |
 | `url` | 否 | **只认同源相对地址**（`/` 开头、不是 `//`、没有反斜杠和空白）；`https://…`、`javascript:` 等一律丢掉，页面上就不能点。前端打开前再查一次同源 |
 | `color` | 否 | `#rgb` / `#rrggbb`；不给用登记时的 `meta.color` |
-| `notify` | 否 | `true` 才推：当天 09:00（北京时间，系统设置里可改）起推一次 |
+| `notify` | 否 | `true` 才推：当天 09:00（用户设备时区，系统设置里可改）起推一次 |
 | `desc` | 否 | ≤300 字一句说明（Agent 和当天弹窗里显示） |
 | `done` | 否 | 布尔，完成状态（待办在用） |
 
@@ -787,7 +788,7 @@ def register(r):
 
 **Agent 和别的插件**：能力 `calendar.list {from?, to?}`（read，from 省略=今天、to 省略=7 天）；Agent 在 `GET /api/agent/plugins/tools` 里看到它，包用 `capabilities.call("pack:<我>", "calendar.list", {"from": "2026-12-01"})`。各来源本身 `agent=False`，不单独作为 Agent 工具。
 
-**黄历（2026-12-04）**：能力 `calendar.almanac {date?, to?}`（read，内核登记在 `wbcore/calhub.py`；date 省略=今天（北京时间），to 省略=只查 date 那天，含首尾最多 31 天）→ `{ok, today, days: [{date, lunar, yi: [...], ji: [...]}]}`，和首页日历弹窗的宜 / 忌同一份（取法统一在 `wbcore/cncal.lunar_almanac`）。参数不对 400，黄历库算不出 500。`todos.create`（有 `due_date`）/ `todos.update`（改了 `due_date`）成功返回多一个 `almanac {date, yi, ji}`，算不出就不带、不影响待办本身；撞不撞「忌」由 Agent 自己判断并提醒用户，不拦截（值班手册「待办」节第 6 条）。包要挑日子也可以 `capabilities.call("pack:<我>", "calendar.almanac", {"date": "2026-12-08"})`。
+**黄历（2026-12-04）**：能力 `calendar.almanac {date?, to?}`（read，内核登记在 `wbcore/calhub.py`；date 省略=今天（用户设备时区，§22；返回多 `timezone`），to 省略=只查 date 那天，含首尾最多 31 天）→ `{ok, today, days: [{date, lunar, yi: [...], ji: [...]}]}`，和首页日历弹窗的宜 / 忌同一份（取法统一在 `wbcore/cncal.lunar_almanac`）。参数不对 400，黄历库算不出 500。`todos.create`（有 `due_date`）/ `todos.update`（改了 `due_date`）成功返回多一个 `almanac {date, yi, ji}`，算不出就不带、不影响待办本身；撞不撞「忌」由 Agent 自己判断并提醒用户，不拦截（值班手册「待办」节第 6 条）。包要挑日子也可以 `capabilities.call("pack:<我>", "calendar.almanac", {"date": "2026-12-08"})`。
 
 **用户插件（`plugins/<id>/`）**：暂时没有 manifest 写法（每次查日历都起子进程太重），需要的话先做成第一方包或提需求。
 
@@ -918,7 +919,7 @@ events.emit("pack:visits", "visits.added", {"id": v["id"], "customer": v["custom
 | `calendar.due` | 内核（日程 9 点检查） | 每天日程提醒时间（默认 09:00）起：今天到期的发一次（`days_before=0`），明天到期的提前发一次（`days_before=1`）；每项每天一次（`data/calendar_emitted.json`），和推送开关无关；只在有启用的规则用它时才发 | `id, source, source_name, date, time, title, desc, url, kind, days_before, notify, done` |
 | `todos.completed` | 内核 | 日历待办从未完成变成完成（页面勾选、Agent `todos.update`） | `id, title, due_date, priority, created_by` |
 | `clip.added` | 文件快传包（剪贴板分段） | 剪贴板新来一条（任何设备、Agent、联动、插件发的） | `id, kind(text/image), text(≤500，图片为空), device, created` |
-| `mail.received` | 邮箱包 | 某个账号同步到新邮件（每个账号首次回填 / UIDVALIDITY 变了之后的回填不发；每轮每账号最多 20 个，新的在前） | `id, account, account_name, account_address, from_addr, from_name, subject, snippet(≤200), has_att, date(北京时间 YYYY-MM-DD HH:MM), url` |
+| `mail.received` | 邮箱包 | 某个账号同步到新邮件（每个账号首次回填 / UIDVALIDITY 变了之后的回填不发；每轮每账号最多 20 个，新的在前） | `id, account, account_name, account_address, from_addr, from_name, subject, snippet(≤200), has_att, date(用户设备时区 YYYY-MM-DD HH:MM，§22), url` |
 
 ### 14.6 最小示例
 
@@ -1551,3 +1552,29 @@ ext-demo-1.0.0.zip
 5. 安装：插件页「安装扩展包」→ 选 zip →「上传并检查」→ 看预览（新装 / 升级、共享文件、文件清单）→ 勾「我知道这是完整权限的代码」→「安装」。命令行部署也可以 `build.py --install <状态根>/packs_ext`（容器部署之后 `chown -R 10001:10001` 再重启）。
 6. 测试：照 `tests/__init__.py` 的 `install_ext_demo()` / `ext_demo_zip()` 把它装进临时扩展包目录（`WB_PACKS_EXT` 指过去再 `import wbcore`，或者用 `tests.test_packs.Server` 把它装进副本的 `packs_ext/`），完整例子见 `tests/test_packs_ext.py`。
 7. 升级：改代码、提高 `version` 重新打包上传即可（旧版进扩展包回收站，可回退）；已经加载过的包升级后要重启服务才用上新代码（§21.3）。
+
+## 22. 「今天 / 现在」：以用户设备时区为准（2026-12-06）
+
+用户要求「今天 / 现在」跟手机 / 电脑的系统时间走，不再固定北京。浏览器把设备时区报给服务器（`POST /api/device-tz`，WBC 自动做），服务端按**最近一次上报**的设备时区算。
+
+**页面（页面插件、第一方包前端）**：直接用浏览器本地时间——`WBC.ymd()` / `WBC.hm()` / `new Date()`，不要拿服务器给的日期当「今天」。
+
+**第一方包 / 扩展包（主进程 Python）**：
+
+```python
+from wbcore.util import user_today, user_now, user_date, user_tzinfo, user_tz_label, user_tz_display
+user_today()      # "2026-12-05"：用户设备时区的今天
+user_now()        # naive datetime（和旧 bj_now() 一样不带 tzinfo，可直接替换）
+user_date()       # date 对象
+user_tzinfo()     # tzinfo：datetime.fromtimestamp(ts, user_tzinfo()) 把时间戳转成用户的墙上时间
+user_ts(naive)    # 用户时区的墙上时间 → 时间戳
+user_tz_label()   # "America/Phoenix" / "UTC+14:00" / 没上报 = 默认时区名（给 Agent 看）
+user_tz_display() # 消息正文里写：北京写「北京时间」，其余同 label
+```
+
+- 退回：IANA 名解析不了（Python 3.9 缺 tzdata、名字不认识）→ 用上报的分钟偏移；没上报 / 无效 → 默认时区 `default_tz_name()`：部署时的 `TZ` 环境变量（`compose.yaml` / `.env` 的 `TZ`，须是 IANA 名），没设或认不得 → Asia/Shanghai（UTC+8）。偏移只认 -14h~+14h。
+- `bj_today()` / `bj_now()` **保留、仍是固定北京时间**，给本来就该按北京算的东西用（比如按北京时间结算的外部数据）；新代码凡是「用户的今天」都用 `user_*`。
+- 多设备不同时区：以最近一次上报（值有变化才算）为准。例外（UTC 防护）：Firefox 防指纹 / Tor 浏览器会把时区报成 UTC，这种 UTC 类上报（`UTC`、`Etc/UTC`、`Etc/GMT`、`GMT`、`Universal`、`Zulu` 等，或没名字且偏移 0）不会覆盖已存的非 UTC 时区（接口回 `ignored: "utc_guard"`）；所以用户的「今天」不会因为某个开了防指纹的浏览器突然变成 UTC。
+- 能力返回里带「今天」的（`calendar.list`、`calendar.almanac`、`todos.list`）多一个 `timezone`，Agent 据此理解日期。
+
+**用户插件（子进程）**：子进程的 `TZ` 环境变量 = 用户设备时区（没上报时照旧：服务进程的 `TZ`，没有就 Asia/Shanghai），所以 `time.strftime("%Y-%m-%d")`、`datetime.now()` 就是用户的「今天 / 现在」；manifest `schedule`（cron）也按用户设备时区匹配。

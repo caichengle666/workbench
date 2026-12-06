@@ -121,7 +121,7 @@ def _remove(path):
 
 
 def today():
-    return bj_today()
+    return user_today()
 
 
 # ---------------- 校验 ----------------
@@ -659,7 +659,7 @@ def query(cat="", q="", tag="", month="", limit=50, offset=0, wf=None):
     wr_opts = None
     if cat == WORK:
         import datetime as _dt
-        today = bj_today()
+        today = user_today()
         soon = (_dt.date.fromisoformat(today) + _dt.timedelta(days=7)).isoformat()
         cu, su = {}, {}
         for it in base:
@@ -1321,6 +1321,6 @@ def cleanup(now=None):
 
 # ---- 跨模块引用 ----
 from wbcore.config import state_path  # noqa: E402
-from wbcore.util import bj_today  # noqa: E402
+from wbcore.util import user_today  # noqa: E402
 from wbcore import work_records as wr  # noqa: E402
 from packs.notes import md  # noqa: E402

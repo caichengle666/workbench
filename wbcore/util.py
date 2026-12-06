@@ -1,4 +1,4 @@
-"""通用小工具：HTML 转义、北京时间、JSON 文件读写。
+"""通用小工具：HTML 转义、用户设备时区 / 北京时间、JSON 文件读写。
 
 从 app.py 拆出的内核模块。
 """
@@ -40,15 +40,266 @@ def seg_tabs(items, cur, label):
 
 
 def bj_now():
+    """固定北京时间（UTC+8）的 naive datetime。保留给旧调用和插件；内核「今天 / 现在」改用 user_now() / user_today()（2026-12-06）。"""
     return datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=8)
 
 
 def bj_today():
+    """固定北京时间的今天 "YYYY-MM-DD"。保留兼容；内核改用 user_today()。"""
     return bj_now().date().isoformat()
 
 
+# ---- 用户设备时区（2026-12-06）----
+# 用户原话：「不要固定 直接读取用户手机pc 的系统时间 这样最准确」。
+# 浏览器把设备时区（IANA 名 + 当前偏移分钟）报给 POST /api/device-tz，存 data/device_tz.json（原子写，0600）；
+# 服务端自己要算「今天 / 现在」的地方（首页首屏、待办到点提醒、日程通知、简报、Agent 的 today…）都走 user_now() / user_today()。
+# 解析顺序：IANA 名（zoneinfo，带夏令时）→ 上报时的分钟偏移（固定偏移）→ 默认时区 default_tz_name()
+# （部署时的 TZ 环境变量，compose.yaml / .env 的 TZ，须是 zoneinfo 认得的 IANA 名；没设或认不得 = Asia/Shanghai，UTC+8）。
+# 多台设备时区不同时，以最近一次上报（时区有变化才写）为准；前端界面上的「今天」本来就各自用浏览器本地时间。
+DEFAULT_TZ_NAME = "Asia/Shanghai"      # 最后的退回（TZ 环境变量没设 / 认不得时）
+DEFAULT_TZ_OFFSET = 480                 # 分钟，东为正（= -Date.getTimezoneOffset()）；DEFAULT_TZ_NAME 缺 tzdata 时用
+TZ_OFFSET_MIN, TZ_OFFSET_MAX = -840, 840   # -14h ~ +14h（UTC-12 ~ UTC+14 都在内）
+_TZ_NAME_RE = re.compile(r"[A-Za-z][A-Za-z0-9_+\-]{0,40}(?:/[A-Za-z0-9_+\-]{1,40}){0,2}")
+_TZ_CACHE = {"key": None, "rec": None}
+_TZ_LOCK = threading.Lock()
+_ZONE_CACHE = {}
+
+
+def _utcnow():
+    """现在（带 UTC 时区）。user_* 都从这里取，测试可以替换它来模拟「北京凌晨 / 白天」。"""
+    return datetime.now(timezone.utc)
+
+
+def device_tz_file():
+    from wbcore.config import state_path
+    return state_path("data", "device_tz.json")
+
+
+def clean_tz_name(name):
+    """IANA 时区名的形状检查（不查是否真的存在）：合格返回原串，否则 ""。"""
+    name = str(name or "").strip() if isinstance(name, str) else ""
+    if not name or len(name) > 64 or ".." in name or not _TZ_NAME_RE.fullmatch(name):
+        return ""
+    return name
+
+
+def clean_tz_offset(off):
+    """分钟偏移（东为正）：整数且在 -840..840 之间返回 int，否则 None（布尔、小数、字符串都不要）。"""
+    if isinstance(off, bool) or not isinstance(off, int):
+        if isinstance(off, float) and off.is_integer():
+            off = int(off)
+        else:
+            return None
+    return off if TZ_OFFSET_MIN <= off <= TZ_OFFSET_MAX else None
+
+
+def zone_for(name):
+    """IANA 名 → tzinfo；zoneinfo 不在 / 缺 tzdata / 名字不认识 → None。结果缓存。"""
+    name = clean_tz_name(name)
+    if not name:
+        return None
+    if name in _ZONE_CACHE:
+        return _ZONE_CACHE[name]
+    z = None
+    try:
+        from zoneinfo import ZoneInfo
+        z = ZoneInfo(name)
+        datetime.now(z).utcoffset()   # 有的环境构造成功、用时才报错
+    except Exception:
+        z = None
+    if len(_ZONE_CACHE) < 256:
+        _ZONE_CACHE[name] = z
+    return z
+
+
+def default_tz_name():
+    """没上报设备时区时用的默认时区名：TZ 环境变量（部署方在 compose.yaml / .env 里配的，如 "Europe/Berlin"，
+    前导 ":" 去掉）能被 zoneinfo 解析就用它；没设、是 POSIX 串（"CST-8"）或认不得 → Asia/Shanghai。"""
+    name = clean_tz_name(str(os.environ.get("TZ") or "").strip().lstrip(":"))
+    if name and zone_for(name) is not None:
+        return name
+    return DEFAULT_TZ_NAME
+
+
+def _fixed_tz(minutes):
+    return timezone(timedelta(minutes=minutes))
+
+
+def device_tz_load():
+    """最近上报的设备时区记录 {tz, offset, at} 或 None（没有文件 / 坏文件 / 字段不对）。按文件 mtime 缓存。"""
+    path = device_tz_file()
+    try:
+        st = os.stat(path)
+        key = (path, st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+    with _TZ_LOCK:
+        if _TZ_CACHE["key"] == key:
+            return _TZ_CACHE["rec"]
+    rec = None
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            tz, off = clean_tz_name(d.get("tz")), clean_tz_offset(d.get("offset"))
+            if tz or off is not None:
+                rec = {"tz": tz, "offset": off, "at": d.get("at") if isinstance(d.get("at"), (int, float)) else 0}
+    except Exception:
+        rec = None
+    with _TZ_LOCK:
+        _TZ_CACHE["key"], _TZ_CACHE["rec"] = key, rec
+    return rec
+
+
+def device_tz_save(tz, offset):
+    """保存一次上报。tz 可空（取不到 IANA 名的浏览器），offset 必须合格。
+    返回 (changed, rec)；不合格抛 ValueError（中文原因）。和上次一样不写盘。"""
+    name = clean_tz_name(tz) if tz not in (None, "") else ""
+    if tz not in (None, "") and not name:
+        raise ValueError("时区名格式不对")
+    off = clean_tz_offset(offset)
+    if off is None:
+        raise ValueError("时区偏移要是 -840 到 840 之间的整数（分钟）")
+    rec = {"tz": name, "offset": off}
+    old = device_tz_load()
+    if old and old.get("tz") == name and old.get("offset") == off:
+        return False, old
+    rec["at"] = int(time.time())
+    os.makedirs(os.path.dirname(device_tz_file()), exist_ok=True)
+    atomic_write_json(device_tz_file(), rec, mode=0o600)
+    with _TZ_LOCK:
+        _TZ_CACHE["key"] = None
+    return True, rec
+
+
+# UTC 防护（2026-12-06）：Firefox 防指纹（privacy.resistFingerprinting）/ Tor 浏览器故意把时区报成 UTC，
+# 这种上报不能把已存的真实时区（非 UTC）覆盖掉；没存过时照常保存。
+_UTC_LIKE_NAMES = frozenset(n.lower() for n in (
+    "UTC", "UCT", "GMT", "GMT0", "GMT+0", "GMT-0", "Greenwich", "Universal", "Zulu",
+    "Etc/UTC", "Etc/UCT", "Etc/GMT", "Etc/GMT0", "Etc/GMT+0", "Etc/GMT-0", "Etc/Greenwich", "Etc/Universal", "Etc/Zulu"))
+
+
+def is_utc_like(tz, offset):
+    """UTC 类上报：名字是 UTC / Etc/UTC / Etc/GMT / GMT / Etc/UCT / Universal / Zulu 这类（不分大小写），
+    或者没名字、只有偏移且偏移为 0。Europe/London 这种真实地区名（冬天也是 0）不算。"""
+    name = str(tz or "").strip() if isinstance(tz, str) else ""
+    if name:
+        return name.lower() in _UTC_LIKE_NAMES
+    return clean_tz_offset(offset) == 0
+
+
+def device_tz_report(tz, offset):
+    """POST /api/device-tz 用：先按 device_tz_save 的规矩校验（不合格抛 ValueError），
+    UTC 类上报且已存的是非 UTC 时区 → 不覆盖，返回 (False, 旧记录, "utc_guard")；否则保存，返回 (changed, rec, "")。"""
+    name = clean_tz_name(tz) if tz not in (None, "") else ""
+    if tz not in (None, "") and not name:
+        raise ValueError("时区名格式不对")
+    off = clean_tz_offset(offset)
+    if off is None:
+        raise ValueError("时区偏移要是 -840 到 840 之间的整数（分钟）")
+    if is_utc_like(name, off):
+        old = device_tz_load()
+        if old and not is_utc_like(old.get("tz"), old.get("offset")):
+            return False, old, "utc_guard"
+    changed, rec = device_tz_save(name, off)
+    return changed, rec, ""
+
+
+def user_tz_resolve(rec=None):
+    """→ (tzinfo, 来源)。来源：zone（IANA 名解析成功）/ offset（名字解析不了，用上报的分钟偏移）/ default（没上报或无效，北京）。"""
+    rec = device_tz_load() if rec is None else rec
+    if rec:
+        z = zone_for(rec.get("tz"))
+        if z is not None:
+            return z, "zone"
+        off = clean_tz_offset(rec.get("offset"))
+        if off is not None:
+            return _fixed_tz(off), "offset"
+    z = zone_for(default_tz_name())
+    return (z if z is not None else _fixed_tz(DEFAULT_TZ_OFFSET)), "default"
+
+
+def user_tzinfo():
+    """用户设备时区的 tzinfo（没上报 = default_tz_name()，默认 Asia/Shanghai；缺 tzdata 时是固定 UTC+8）。"""
+    return user_tz_resolve()[0]
+
+
+def user_now():
+    """用户设备时区的「现在」，naive datetime（和 bj_now() 一样不带 tzinfo，可直接替换）。"""
+    return _utcnow().astimezone(user_tzinfo()).replace(tzinfo=None)
+
+
+def user_today():
+    """用户设备时区的今天 "YYYY-MM-DD"。"""
+    return user_now().date().isoformat()
+
+
+def user_date():
+    """用户设备时区的今天（date 对象）。"""
+    return user_now().date()
+
+
+def user_ts(naive):
+    """用户设备时区里的 naive 墙上时间 → Unix 时间戳。"""
+    return naive.replace(tzinfo=user_tzinfo()).timestamp()
+
+
+def user_offset_minutes(at=None):
+    """用户时区此刻（或 at 这个 UTC 时刻）的偏移分钟，东为正。"""
+    at = at or _utcnow()
+    off = at.astimezone(user_tzinfo()).utcoffset()
+    return int(off.total_seconds() // 60) if off is not None else DEFAULT_TZ_OFFSET
+
+
+def user_tz_label():
+    """给人看 / 给 Agent 看的时区说明：「America/Phoenix」或「UTC-07:00」；没上报时 default_tz_name()（默认「Asia/Shanghai」）。"""
+    rec = device_tz_load()
+    tz, src = user_tz_resolve(rec)
+    if src == "zone":
+        return rec["tz"]
+    if src == "default":
+        return default_tz_name()
+    m = user_offset_minutes()
+    return "UTC%s%02d:%02d" % ("+" if m >= 0 else "-", abs(m) // 60, abs(m) % 60)
+
+
+def user_tz_display():
+    """消息正文里的时区说明：Asia/Shanghai（含没上报）写「北京时间」，其余写 user_tz_label()（如「America/Phoenix」「UTC-05:00」）。"""
+    label = user_tz_label()
+    return "北京时间" if label == DEFAULT_TZ_NAME else label
+
+
+def user_tz_env():
+    """给子进程的 TZ 环境变量（用户插件子进程，2026-12-06）：解析成功的 IANA 名原样；只有偏移时写 POSIX「<+1400>-14:00」；
+    没上报 → None（调用方沿用原来的默认）。"""
+    rec = device_tz_load()
+    tz, src = user_tz_resolve(rec)
+    if src == "zone":
+        return rec["tz"]
+    if src == "offset":
+        m = clean_tz_offset(rec.get("offset"))
+        sign = "+" if m >= 0 else "-"
+        hh, mm = abs(m) // 60, abs(m) % 60
+        return "<%s%02d%02d>%s%02d:%02d" % (sign, hh, mm, "-" if m >= 0 else "+", hh, mm)
+    return None
+
+
+def user_tz_state():
+    """GET /api/device-tz 与页面 meta 用：{tz（生效的名字或空）, offset（此刻偏移）, source, label, today, reported:{tz, offset, at}|None}。"""
+    rec = device_tz_load()
+    tz, src = user_tz_resolve(rec)
+    name = (rec or {}).get("tz") if src == "zone" else (default_tz_name() if src == "default" else "")
+    if src == "default" and zone_for(name) is None:
+        name = ""
+    now = _utcnow().astimezone(tz)
+    off = now.utcoffset()
+    return {"tz": name or "", "offset": int(off.total_seconds() // 60) if off is not None else DEFAULT_TZ_OFFSET,
+            "source": src, "label": user_tz_label(), "today": now.date().isoformat(),
+            "reported": dict(rec) if rec else None}
+
+
 def when_text(ts, now=None):
-    """首页卡片等处的短时间（北京时间，2026-11-30）：刚刚 / N 分钟前 / 今天 14:30 / 昨天 / 11-28 / 2025-11-28。"""
+    """首页卡片等处的短时间（用户设备时区，2026-12-06 前是北京时间）：刚刚 / N 分钟前 / 今天 14:30 / 昨天 / 11-28 / 2025-11-28。"""
     try:
         ts = float(ts or 0)
     except (TypeError, ValueError):
@@ -61,7 +312,7 @@ def when_text(ts, now=None):
         return "刚刚"
     if 0 <= d < 3600:
         return "%d 分钟前" % (d // 60)
-    tz = timezone(timedelta(hours=8))
+    tz = user_tzinfo()   # 2026-12-06 起按用户设备时区（原固定北京）
     t, n = datetime.fromtimestamp(ts, tz), datetime.fromtimestamp(now, tz)
     if t.date() == n.date():
         return "今天 %02d:%02d" % (t.hour, t.minute)

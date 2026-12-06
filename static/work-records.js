@@ -5,13 +5,15 @@
   if(!editor||!form||!list||!more)return;
   var summary=$('wrSummary'),formStatus=$('wrFormStatus'),saveBtn=$('wrSaveBtn');
   var loaded=[],offset=0,total=0,generation=0,loading=false,timer=0,today='';
+  /* 「今天」以这台设备的系统时间为准（2026-12-06）：浏览器本地日期，服务器给的 today 只在取不到时兜底 */
+  function localToday(){return (window.WBC&&WBC.ymd)?WBC.ymd():(today||new Date().toLocaleDateString('sv-SE'));}
   function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
   function api(url){return WBC.api('GET',url,null,{cache:'no-store',strict:true,fail:'请求失败'});}   // 公共库 static/wb-common.js
   function post(url,body){return WBC.post(url,body,{cache:'no-store',strict:true,fail:'请求失败'});}
   function queryFor(at){var p=new URLSearchParams();var vals={from:$('wrFrom').value,to:$('wrTo').value,customer:$('wrCustomerFilter').value,category:$('wrCategoryFilter').value,due:$('wrDueFilter').value,q:$('wrQuery').value.trim(),limit:'100',offset:String(at)};Object.keys(vals).forEach(function(k){if(vals[k])p.set(k,vals[k]);});return p.toString();}
   function setOptions(select,values,selected){var keep=selected||select.value;select.textContent='';var all=el('option');all.value='';all.textContent='全部';select.appendChild(all);(values||[]).forEach(function(v){var o=el('option');o.value=v;o.textContent=v;select.appendChild(o);});if(keep&&Array.prototype.some.call(select.options,function(o){return o.value===keep;}))select.value=keep;}
   function field(card,label,value){if(!value)return;var box=el('div','wr-field');box.appendChild(el('b','',label));box.appendChild(el('p','',value));card.appendChild(box);}
-  function reminderLabel(value){if(!value)return '';if(value<today)return ['逾期提醒：'+value,'overdue'];if(value===today)return ['今天提醒','today'];return ['提醒日期：'+value,''];}
+  function reminderLabel(value){if(!value)return '';var today=localToday();if(value<today)return ['逾期提醒：'+value,'overdue'];if(value===today)return ['今天提醒','today'];return ['提醒日期：'+value,''];}
   function recordNode(r){
     var card=el('article','wr-record');card.setAttribute('data-id',r.id);
     var head=el('div','wr-record-head');head.appendChild(el('time','wr-record-date',r.work_date));head.appendChild(el('span','wr-category',r.category||'其他'));
@@ -37,7 +39,7 @@
     if(card){hlId='';card.classList.add('wr-hit');try{card.scrollIntoView({block:'center'});}catch(e){}setTimeout(function(){card.classList.remove('wr-hit');},3000);return;}
     if(offset<total&&hlTries++<20){load(false);}else{hlId='';summary.textContent+=' · 要找的那条已不在了';}}
   function scheduleLoad(){clearTimeout(timer);timer=setTimeout(function(){load(true);},250);}
-  function resetForm(){form.reset();$('wrId').value='';$('wrDate').value=today||new Date().toLocaleDateString('sv-SE');$('wrCategory').value='客户跟进';$('wrFormSummary').textContent='＋ 新增一条工作记录';saveBtn.textContent='保存记录';formStatus.textContent='';}
+  function resetForm(){form.reset();$('wrId').value='';$('wrDate').value=localToday();$('wrCategory').value='客户跟进';$('wrFormSummary').textContent='＋ 新增一条工作记录';saveBtn.textContent='保存记录';formStatus.textContent='';}
   function openNew(){resetForm();editor.open=true;editor.scrollIntoView({behavior:'smooth',block:'start'});$('wrCustomer').focus({preventScroll:true});}
   function openEdit(id){var r=loaded.filter(function(x){return x.id===id;})[0];if(!r)return;$('wrId').value=r.id;$('wrDate').value=r.work_date;$('wrCustomer').value=r.customer_project;$('wrCategory').value=r.category;$('wrReminder').value=r.reminder_date;$('wrContent').value=r.content;$('wrResult').value=r.result;$('wrNext').value=r.next_step;$('wrFormSummary').textContent='编辑工作记录';saveBtn.textContent='保存修改';formStatus.textContent='';editor.open=true;editor.scrollIntoView({behavior:'smooth',block:'start'});$('wrContent').focus({preventScroll:true});}
   $('wrAddBtn').addEventListener('click',openNew);
@@ -47,6 +49,7 @@
   ['wrFrom','wrTo','wrCustomerFilter','wrCategoryFilter','wrDueFilter'].forEach(function(id){$(id).addEventListener('change',function(){load(true);});});
   $('wrQuery').addEventListener('input',scheduleLoad);$('wrQuery').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();clearTimeout(timer);load(true);}});
   more.addEventListener('click',function(){load(false);});
+  if(!$('wrId').value){$('wrDate').value=localToday();}
   list.addEventListener('click',function(e){var b=e.target.closest('button[data-action]');if(!b)return;var id=b.getAttribute('data-id');if(b.getAttribute('data-action')==='edit'){openEdit(id);return;}var r=loaded.filter(function(x){return x.id===id;})[0];if(!r||!window.confirm('删除这条工作记录？此操作无法撤销。'))return;post('/api/work-records/delete',{id:id}).then(function(){load(true);}).catch(function(err){window.alert(err.message||'删除失败，请重试');});});
   load(true);
 })();

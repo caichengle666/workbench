@@ -174,8 +174,8 @@ function renderAnalysis(result,seq){
     choose.appendChild(checkbox);choose.appendChild(document.createTextNode("添加这条建议"));card.appendChild(choose);
     var titleInput=addInput(card,"待办内容","text",item.title,300);
     var dateInput=addInput(card,"到期日期","date",item.due_date,0);
-    var dueTimeInput=addInput(card,"到期时间（北京时间）","time",item.due_time,0);
-    var reminderInput=addInput(card,"提醒时间（北京时间）","datetime-local",item.reminder_at,0);
+    var dueTimeInput=addInput(card,"到期时间（本机时间）","time",item.due_time,0);
+    var reminderInput=addInput(card,"提醒时间（本机时间）","datetime-local",item.reminder_at,0);
     var row=document.createElement("div");row.className="cal-analysis-select-row";
     var priorityLabelEl=document.createElement("label");priorityLabelEl.appendChild(document.createTextNode("优先级"));
     var prioritySelect=document.createElement("select");

@@ -362,11 +362,11 @@ class CalendarTodosTest(unittest.TestCase):
         for marker in ("calTodoList", "calDayTodoFeedback", "calTodoReminder", "calTodoAnalyze", "calTodoAnalysis",
                        "calDayTodoDialog", "calDayTodoAdd", "aria-labelledby=\"calTodoHeading\"",
                        "calTodoDialog", "aria-labelledby=\"calTodoDialogTitle\"",
-                       "/static/calendar-todos.js?v=20261202ct13", "/static/calendar-todos.css?v=20261203tc1", "按北京时间解释"):
+                       "/static/calendar-todos.js?v=20261206ct14", "/static/calendar-todos.css?v=20261203tc1", "按本机（这台手机 / 电脑）的时区解释"):
             self.assertIn(marker, page)
         for removed_marker in ("calUnplannedList", "calUnplanned", "calTodoFeedback", "calTodoAdd", "<h3>日历待办</h3>", "未安排"):
             self.assertNotIn(removed_marker, page)
-        for path, content_type in (("/static/calendar-todos.js?v=20261202ct13", "text/javascript; charset=utf-8"),
+        for path, content_type in (("/static/calendar-todos.js?v=20261206ct14", "text/javascript; charset=utf-8"),
                                    ("/static/calendar-todos.css?v=20261203tc1", "text/css; charset=utf-8")):
             status, headers, body = self.request("GET", path)
             self.assertEqual(status, 200)
@@ -432,7 +432,7 @@ class CalendarTodosTest(unittest.TestCase):
     @unittest.skipIf(sync_playwright is None, "Playwright is not installed")
     @beijing_local_tz()
     def test_browser_todo_badges_count_only_unfinished_and_update_on_completion(self):
-        today = datetime.date.fromisoformat(app.bj_today())
+        today = datetime.date.fromisoformat(app.user_today())
         due_date = today.isoformat()
         completed = self.new_todo(title="预先已完成事项", due_date=due_date, due_time="")
         self.new_todo(title="待完成事项 A", due_date=due_date, due_time="")
@@ -483,7 +483,7 @@ class CalendarTodosTest(unittest.TestCase):
     @unittest.skipIf(sync_playwright is None, "Playwright is not installed")
     @beijing_local_tz()
     def test_browser_create_safe_render_and_complete(self):
-        today = datetime.date.fromisoformat(app.bj_today())
+        today = datetime.date.fromisoformat(app.user_today())
         next_year, next_month = (today.year + 1, 1) if today.month == 12 else (today.year, today.month + 1)
         next_month_date = "%04d-%02d-01" % (next_year, next_month)
         self.new_todo(title="下月日历事项", due_date=next_month_date, due_time="")

@@ -56,7 +56,7 @@ def card_weather_lazy():
 
 def weather_body(w):
     if w and w.get("days"):
-        today = date.today()
+        today = user_date()
         cells = ""
         for i, d in enumerate(w["days"]):
             dt = date.fromisoformat(d["date"]) if d.get("date") else today
@@ -130,7 +130,7 @@ def work_records_html():
             '<details class="widget wb-glass wr-editor" id="wrEditor"><summary id="wrFormSummary">＋ 新增一条工作记录</summary>'
             '<form id="wrForm" class="wr-form"><input id="wrId" type="hidden">'
             '<div class="wr-form-grid">'
-            f'<label>工作日期<input id="wrDate" type="date" value="{bj_today()}" required></label>'
+            f'<label>工作日期<input id="wrDate" type="date" value="{user_today()}" required></label>'
             '<label>客户 / 项目<input id="wrCustomer" type="text" maxlength="120" placeholder="客户名称或项目名称"></label>'
             '<label>分类<input id="wrCategory" type="text" list="wrCategoryOptions" maxlength="40" placeholder="例如：客户跟进" required>'
             '<datalist id="wrCategoryOptions">' + "".join(f'<option value="{esc_attr(category)}">' for category in WORK_RECORD_CATEGORIES) + '</datalist></label>'
@@ -151,7 +151,7 @@ def work_records_html():
             '</div></div></section>'
             '<div class="wr-list" id="wrList"><div class="empty wb-glass">正在读取…</div></div>'
             '<button class="wr-more" id="wrMoreBtn" type="button" hidden>加载更多</button>'
-            '</div><script src="/static/work-records.js?v=20261130wr3" defer></script>')
+            '</div><script src="/static/work-records.js?v=20261206wr4" defer></script>')
 
 
 def card_status():
@@ -231,10 +231,10 @@ def card_calendar(today):
             '<form class="cal-todo-form" id="calTodoForm" hidden><input id="calTodoId" type="hidden">'
             '<label>待办内容<input id="calTodoTitle" type="text" maxlength="300" required placeholder="例如：跟进客户报价"></label>'
             '<div class="cal-todo-fields"><label>到期日期（可选）<input id="calTodoDueDate" type="date"></label>'
-            '<label>到期时间（北京时间，可选）<input id="calTodoDueTime" type="time"></label></div>'
-            '<label>提醒时间（北京时间，可选）<input id="calTodoReminder" type="datetime-local"></label>'
+            '<label>到期时间（本机时间，可选）<input id="calTodoDueTime" type="time"></label></div>'
+            '<label>提醒时间（本机时间，可选）<input id="calTodoReminder" type="datetime-local"></label>'
             '<label>优先级<select id="calTodoPriority"><option value="low">低</option><option value="normal" selected>普通</option><option value="high">高</option></select></label>'
-            '<div class="cal-todo-time-note">日期和提醒均按北京时间解释</div>'
+            '<div class="cal-todo-time-note">日期和提醒均按本机（这台手机 / 电脑）的时区解释</div>'
             '<div class="cal-todo-actions"><button type="submit" class="btn" id="calTodoSave">保存待办</button>'
             '<button type="button" class="cal-todo-analyze" id="calTodoAnalyze">AI 分析</button>'
             '<button type="button" class="cal-todo-cancel" id="calTodoCancel">取消</button>'
@@ -242,7 +242,7 @@ def card_calendar(today):
             '<section class="cal-todo-analysis" id="calTodoAnalysis" hidden aria-live="polite"></section></dialog>'
             '</div></div>'
             f'<script>window.__CAL={payload};</script>' + ext_assets("cal", CAL_JS)
-            + '<script src="/static/calendar-todos.js?v=20261202ct13"></script>'
+            + '<script src="/static/calendar-todos.js?v=20261206ct14"></script>'
             + '<script src="/static/calendar-hub.js?v=20261202ch4"></script>')
 
 
@@ -553,7 +553,7 @@ HL_MODAL = ('<div class="cd-modal hl-modal" id="hlModal" role="dialog" aria-moda
 
 
 def home_html():
-    today = date.today()
+    today = user_date()   # 2026-12-06：用户设备时区（原 date.today() = 服务进程时区）；前端再按浏览器本地日期校正
     cat = _layout.catalog()
     try:
         s = _layout.load()
@@ -599,7 +599,7 @@ from webui import PLH_JS
 from wbcore.cncal import countdown_load, countdown_rows, holiday_name, lunar_almanac, lunar_day_str, next_festivals, solar_term_on
 from wbcore.config import QUICK_LINKS
 from wbcore.remote import peek
-from wbcore.util import bj_today, esc, esc_attr
+from wbcore.util import esc, esc_attr, user_date, user_today
 from wbcore.views_assets import ext_assets, icon
 from wbcore.views_pages import card_agents
 from wbcore.views_shell import peek_weather

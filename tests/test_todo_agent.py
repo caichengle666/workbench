@@ -284,7 +284,7 @@ class TodoAgentToolTest(_Base):
 class TodoAgentBrowserTest(_Base):
     @beijing_local_tz()
     def test_agent_badge_in_day_popup(self):
-        today = todos.bj_now().date().isoformat()
+        today = todos.user_now().date().isoformat()
         todos.todo_agent_create("muse", {"title": "Agent 帮我记的事", "due_date": today, "due_time": "15:00"})
         todos.todo_save({"title": "我自己记的事", "due_date": today})
         pw = sync_playwright().start()

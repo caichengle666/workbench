@@ -189,7 +189,7 @@ def work_records_query(params):
     if not 1 <= limit <= 200 or not 0 <= offset <= 1000000:
         raise ValueError("分页参数超出范围")
     records = work_records_load()
-    today = bj_today()
+    today = user_today()
     today_date = date.fromisoformat(today)
     soon_until = (today_date + timedelta(days=7)).isoformat()
     customers = sorted({r["customer_project"] for r in records if r["customer_project"]})
@@ -226,7 +226,7 @@ def work_records_query(params):
 
 
 # ---- 跨模块引用（放在文件末尾，避免循环导入；函数运行时才用到）----
-from wbcore.util import bj_today
+from wbcore.util import user_today
 
 
 def _cap_data(args, ctx):

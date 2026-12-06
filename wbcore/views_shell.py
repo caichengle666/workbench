@@ -164,7 +164,7 @@ def render_player_host(frame_url):
     link = esc_attr(frame_url)
     return (f'<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-            f'<title>{esc(app_title())}</title>{pwa_head(page_css=False)}{THEME_HEAD}{ui_css_link()}{WB_COMMON_TAG}<style>'
+            f'<title>{esc(app_title())}</title>{pwa_head(page_css=False)}{THEME_HEAD}{ui_css_link()}{tz_meta(False)}{WB_COMMON_TAG}<style>'
             '.wb-player-frame{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0;display:block;background:#f4f6f9;transition:opacity .14s ease}'
             '.wb-player-frame.wb-player-frame-pending{opacity:0;pointer-events:none}'
             '#wbNavBar{position:fixed;left:0;top:0;height:2px;width:0;z-index:2147483000;background:var(--brand,#0f766e);opacity:0;pointer-events:none;transition:width 8s cubic-bezier(.1,.7,.2,1),opacity .25s}'
@@ -324,13 +324,24 @@ def render_shell(mode, cat="", level="", nid="", view="", show_player=True):
     })();</script>'''
     html = (f'<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>{esc(app_title())}</title>{pwa_head()}{THEME_HEAD}'
-            f'{changes_meta()}{ui_css_link()}{WB_COMMON_TAG}{WB_POP_TAG}{WB_HANDOFF_TAG}{WB_SEARCH_TAG}{AC_TAGS}{bg_style}</head><body><div class="app{" agent-mode" if mode == "agent" else ""}">'
+            f'{changes_meta()}{tz_meta()}{ui_css_link()}{WB_COMMON_TAG}{WB_POP_TAG}{WB_HANDOFF_TAG}{WB_SEARCH_TAG}{AC_TAGS}{bg_style}</head><body><div class="app{" agent-mode" if mode == "agent" else ""}">'
             f'<aside class="nav wb-glass">{sidebar_html(mode, cat, level, view)}</aside>'
             f'<div class="main">{topbar_html(mode, view)}<main class="content">{main}</main></div></div>'
             f'{foot}{player_widget_html() if show_player else ""}{ext_assets("top", TOP_JS)}{bg_js}{frame_nav}{ext_assets("pop", NEWS_POP)}</body></html>')
     if mode == "home" and not show_player:
         html = home_defer(html)
     return html
+
+
+def tz_meta(reload=True):
+    """设备时区（2026-12-06，wbcore/util.py user_*）：WBC（static/wb-common.js tzSync）拿它和本机时区比，不一样就上报。
+    content = 生效偏移分钟|上次上报的 IANA 名|服务器出页时的今天|1（这一页可以重载一次让首屏按新时区重画）或 0。"""
+    try:
+        st = _util.user_tz_state()
+        rep = st.get("reported") or {}
+        return '<meta name="wb-tz" content="%s">' % esc_attr("%d|%s|%s|%s" % (st["offset"], rep.get("tz") or "", st["today"], "1" if reload else "0"))
+    except Exception:
+        return ""
 
 
 def changes_meta():
@@ -399,6 +410,7 @@ from wbcore.plugins import packs as ext
 from wbcore.background import get_bing_list
 from wbcore.config import APP_TITLE, QUICK_LINKS, app_title
 from wbcore.util import esc, esc_attr
+from wbcore import util as _util
 from wbcore.views_assets import (PWA_HEAD, pwa_head, THEME_HEAD, WB_COMMON_TAG, WB_POP_TAG, WB_HANDOFF_TAG, WB_SEARCH_TAG, AC_TAGS, ext_assets, icon, nav_items,
     topbar_html, ui_css_link)
 from wbcore.views_home import home_html, work_records_html

@@ -46,6 +46,9 @@ def install_ext_demo(dest):
 
 
 # ---- 浏览器用例的「北京时区」（2026-12-06）----
+# 同日稍后（分支 device-tz）：「今天」改成以用户设备时区为准（wbcore/util.py user_today / user_now，没上报 = 默认时区：TZ 环境变量，没设 = Asia/Shanghai），
+# 首页日历不再用进程本地 date.today()，所以进程 TZ 已经不影响结果；beijing_local_tz() 留着不删（无害，旧用例还套着）。
+# 浏览器用例仍传 timezone_id=BROWSER_TZ：设备报 Asia/Shanghai，和 bj_today() 一致。多时区用例见 tests/test_device_tz.py。
 # 生产服务以 TZ=Asia/Shanghai 运行（systemd / compose），首页日历「今天」用的是进程本地日期 date.today()；
 # 待办 / 倒计时等用固定 UTC+8 的 wbcore.util.bj_today()。生产里两者恒相同，但沙箱 / CI 进程是 UTC，
 # 北京 0~8 点日历的「今天」比 bj_today() 早一天，浏览器用例就找不到当天的待办。

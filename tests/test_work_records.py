@@ -23,6 +23,7 @@ import urllib.parse
 from http.server import ThreadingHTTPServer
 
 import app
+from tests import BROWSER_TZ  # 浏览器 = 北京时区的设备（会上报设备时区，2026-12-06）
 
 
 def app_set(name, value):
@@ -120,7 +121,7 @@ class WorkRecordsTest(unittest.TestCase):
         status, _, _ = self.request("POST", "/api/work-records/save", {"content": "unauthorized"}, authenticated=False)
         self.assertEqual(status, 401)
         for path, content_type in (
-            ("/static/work-records.js?v=20261130wr3", "text/javascript; charset=utf-8"),
+            ("/static/work-records.js?v=20261206wr4", "text/javascript; charset=utf-8"),
             ("/static/work-records.css?v=20261123wr1", "text/css; charset=utf-8"),
         ):
             status, headers, body = self.request("GET", path, authenticated=False)
@@ -174,7 +175,7 @@ class WorkRecordsTest(unittest.TestCase):
         self.assertEqual(self.query()["total"], 1)
 
     def test_reminder_filters_and_concurrent_atomic_writes(self):
-        today = datetime.date.fromisoformat(app.bj_today())
+        today = datetime.date.fromisoformat(app.user_today())
         overdue = (today - datetime.timedelta(days=1)).isoformat()
         soon = (today + datetime.timedelta(days=3)).isoformat()
         self.new_record(customer_project="逾期项目", reminder_date=overdue)
@@ -215,7 +216,7 @@ class WorkRecordsTest(unittest.TestCase):
     def test_more_menu_stays_open_inside_player_host(self):
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium", args=["--no-sandbox"])
-            context = browser.new_context(viewport={"width": 390, "height": 844})
+            context = browser.new_context(viewport={"width": 390, "height": 844}, timezone_id=BROWSER_TZ)
             context.add_cookies([{"name": "wb_sess", "value": self.token, "url": self.base}])
             page = context.new_page()
             page.goto(self.base + "/", wait_until="domcontentloaded")
@@ -234,7 +235,7 @@ class WorkRecordsTest(unittest.TestCase):
         self.new_record(customer_project="安全测试", content=attack)
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True, executable_path="/usr/bin/chromium", args=["--no-sandbox"])
-            context = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True)
+            context = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True, timezone_id=BROWSER_TZ)
             context.add_cookies([{"name": "wb_sess", "value": self.token, "url": self.base}])
             page = context.new_page()
             page.goto(self.base + "/?mode=records&_wb_player_frame=1", wait_until="domcontentloaded")

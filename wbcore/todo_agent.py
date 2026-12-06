@@ -16,6 +16,7 @@ from datetime import date
 
 from wbcore.plugins import capabilities as _caps
 from wbcore import todos as _todos
+from wbcore import util as _util
 
 _FIELDS = ("id", "title", "due_date", "due_time", "reminder_at", "priority", "done", "created_by")
 
@@ -141,7 +142,7 @@ def tool_list(params, ctx):
     total = len(rows)
     return 200, {"ok": True, "month": r["month"], "total": total, "todos": [_row(x, by) for x in rows[:200]],
                  "created_today": _todos.agent_created_today(by) if by else 0, "limit_per_day": _todos.AGENT_CREATE_PER_DAY,
-                 "truncated": total > 200}
+                 "truncated": total > 200, "today": _util.user_today(), "timezone": _util.user_tz_label()}
 
 
 def undo_create(entry, ctx):
@@ -169,7 +170,7 @@ _caps.register("todos.create", tool_create, _caps.CORE, mode="write", label="日
                desc="建一条日历待办（只在用户让你记待办/提醒时用，先复述日期时间）；标记为 Agent 建，用户收到手机通知；每个 Agent 每天最多 30 条；成功返回含 almanac {date, yi, ji}（那天的黄历宜 / 忌）：待办事项和「忌」冲突时（如拜访 / 出差撞「出行」、签合同撞「签约」、搬家撞「移徙」）必须在回复里提醒用户一句、问要不要换一天，照样建好不拦截；不冲突不提",
                schema={"title": {"type": "string", "required": True, "max": 300, "desc": "待办内容，必填，≤300 字"},
                        "due_date": _S(10, _DATE), "due_time": _S(5, "HH:MM，可省（要先有 due_date）"),
-                       "reminder_at": _S(16, "YYYY-MM-DDTHH:MM 北京时间，可省；到点推送提醒"),
+                       "reminder_at": _S(16, "YYYY-MM-DDTHH:MM 用户设备时区（见 todos.list 的 timezone），可省；到点推送提醒"),
                        "priority": _S(10, "low/normal/high，可省=normal")})
 _caps.register("todos.update", tool_update, _caps.CORE, mode="write", label="日历待办", meta={"rule_action": True}, undo=undo_update,
                desc="改你自己用 todos.create 建的待办（别人的/用户的改不了，返回 403）；只改传了的字段；不能删；改了 due_date 时返回含新日期的 almanac {date, yi, ji}，待办事项和「忌」冲突时必须在回复里提醒用户一句、问要不要换一天（不要自己再改日期）",

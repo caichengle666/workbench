@@ -28,7 +28,7 @@ import re
 import threading
 import time
 from collections import OrderedDict
-from datetime import date, timedelta
+from datetime import timedelta
 
 from wbcore.plugins import capabilities as caps
 
@@ -463,7 +463,7 @@ _cal_lock = threading.Lock()
 
 
 def _cal_events(args):
-    today = date.today()
+    today = user_date()
     start, end = today - timedelta(days=CAL_BACK), today + timedelta(days=CAL_AHEAD)
     key = (start.isoformat(), tuple(s[0] for s in calhub.sources()))
     with _cal_lock:
@@ -504,7 +504,7 @@ def _cal_events(args):
 def _src_calendar(args, ctx):
     words, limit = args["words"], args["limit"]
     events, partial = _cal_events(args)
-    today = date.today().isoformat()
+    today = user_today()
     hits = []
     for ev in events:
         if not match(words, ev["title"], ev.get("desc") or "", ev.get("source_name") or ""):
@@ -703,3 +703,4 @@ register_source("chat", _src_chat, "聊天", order=50)
 # ---- 跨模块引用（放在文件末尾，避免循环导入；函数运行时才用到）----
 from wbcore import calhub, chat, mindmap, todos, work_records  # noqa: E402
 from wbcore.plugins import packs as ext  # noqa: E402
+from wbcore.util import user_date, user_today  # noqa: E402
