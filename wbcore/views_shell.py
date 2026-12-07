@@ -9,7 +9,7 @@ from webui import (SIMPLE_CSS, TOP_JS, NEWS_POP)  # noqa: E402  前端常量
 def sidebar_html(mode, cat, level, view=""):
     def a(on, href, inner, cls="nav-a"):
         return f'<a class="{esc_attr(cls + (" on" if on else ""))}" href="{esc_attr(href)}">{inner}</a>'
-    parts = ['<a class="brand" href="/"><img class="logo" src="/static/logo.svg?v=20261207logo" alt=""><span class="lbl">' + esc(app_title()) + '</span></a>']
+    parts = ['<a class="brand" href="/"><img class="logo" src="/static/logo.svg?v=' + ICON_V + '" alt=""><span class="lbl">' + esc(app_title()) + '</span></a>']
     # 导航固定（2026-11-28，wbcore/navpins.py）：所有已启用入口都输出；没固定到 PC 的加 pc-off（宽屏隐藏），
     # 已在手机底栏的加 mb-in（窄屏「更多」抽屉里隐藏），所以「更多」= 其余已启用入口 + 底部设置等。
     ents, pcs, bar = nav_entries()
@@ -373,7 +373,7 @@ def home_defer(html):
 
 
 def page_simple(title, inner):
-    inner = inner.replace('<div class="login">', '<div class="login"><div class="brandrow"><img class="logo" src="/static/logo.svg?v=20261207logo" alt=""><b>' + esc(app_title()) + '</b></div>', 1)
+    inner = inner.replace('<div class="login">', '<div class="login"><div class="brandrow"><img class="logo" src="/static/logo.svg?v=' + ICON_V + '" alt=""><b>' + esc(app_title()) + '</b></div>', 1)
     return (f'<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)} · {esc(app_title())}</title>{pwa_head()}'
             f'{THEME_HEAD}<style>{SIMPLE_CSS}</style></head><body>{inner}</body></html>')
@@ -409,7 +409,7 @@ def peek_weather():
 from wbcore.plugins import packs as ext
 from wbcore.background import get_bing_list
 from wbcore.config import APP_TITLE, QUICK_LINKS, app_title
-from wbcore.util import esc, esc_attr
+from wbcore.util import esc, esc_attr, ICON_V
 from wbcore import util as _util
 from wbcore.views_assets import (PWA_HEAD, pwa_head, THEME_HEAD, WB_COMMON_TAG, WB_POP_TAG, WB_HANDOFF_TAG, WB_SEARCH_TAG, AC_TAGS, ext_assets, icon, nav_items,
     topbar_html, ui_css_link)

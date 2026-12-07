@@ -10,7 +10,7 @@ from webui import (UI_CSS, TOP_JS, NEWS_POP, HOME_JS, CAL_JS, AG_JS, CONNECT_JS,
 
 
 from wbcore.config import APP_SHORT, APP_TITLE, app_short, app_title  # noqa: E402  导入时就要用（PWA_HEAD）
-from wbcore.util import esc, esc_attr  # noqa: E402
+from wbcore.util import esc, esc_attr, ICON_V  # noqa: E402
 
 
 # ---- PWA：加到主屏幕后全屏打开；sw 只管离线兜底，接口和页面一律走网络 ----
@@ -21,10 +21,10 @@ def pwa_manifest():
     return json.dumps({
         "name": app_title(), "short_name": app_short(), "id": "/", "start_url": "/", "scope": "/", "display": "standalone",
         "background_color": "#f4f6f9", "theme_color": "#0f766e", "lang": "zh-CN",
-        "icons": [{"src": "/static/icon-192.png?v=20261207logo", "sizes": "192x192", "type": "image/png"},
-                  {"src": "/static/icon-512.png?v=20261207logo", "sizes": "512x512", "type": "image/png"},
-                  {"src": "/static/icon-maskable-512.png?v=20261207logo", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
-        "shortcuts": [dict(x, icons=[{"src": "/static/icon-192.png?v=20261207logo", "sizes": "192x192"}]) for x in sc],
+        "icons": [{"src": "/static/icon-192.png?v=" + ICON_V, "sizes": "192x192", "type": "image/png"},
+                  {"src": "/static/icon-512.png?v=" + ICON_V, "sizes": "512x512", "type": "image/png"},
+                  {"src": "/static/icon-maskable-512.png?v=" + ICON_V, "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
+        "shortcuts": [dict(x, icons=[{"src": "/static/icon-192.png?v=" + ICON_V, "sizes": "192x192"}]) for x in sc],
     }, ensure_ascii=False)
 PWA_SW = """const OFF='<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>离线</title><body style="font:15px -apple-system,sans-serif;display:grid;place-items:center;height:100vh;margin:0;color:#64748b;background:#f4f6f9"><div style="text-align:center"><img src="/static/icon-192.png?v=20261207logo" width=64 style="border-radius:14px"><p>连不上工作台，检查网络后下拉刷新</p></div>';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open('wbp-v1').then(c=>c.addAll(['/static/icon-192.png'])))});
@@ -44,7 +44,7 @@ if(!c)return self.clients.openWindow(url);
 return c.focus().catch(()=>c).then(w=>{const t=w||c;return ask(t).then(ok=>{if(ok)return;return (t.navigate?t.navigate(url):Promise.reject()).catch(()=>self.clients.openWindow(url))})})}))});
 self.addEventListener('pushsubscriptionchange',e=>{const old=e.oldSubscription;const key=old&&old.options&&old.options.applicationServerKey;
 e.waitUntil((key?self.registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key}):Promise.reject()).then(s=>fetch('/api/push/subscribe',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-WB':'1'},body:JSON.stringify({subscription:s.toJSON(),old_endpoint:old?old.endpoint:''})})).catch(()=>{}))});
-"""
+""".replace("?v=20261207logo", "?v=" + ICON_V)
 # ---- 公共资源外置：页面里固定不变的 <style>/<script> 抽成按内容哈希命名的文件 ----
 # 浏览器缓存一年（内容一变哈希就变，不会吃旧缓存），切页只下页面本身那几 KB。
 # 只处理源码里写死的常量（ext_assets 的调用方），带用户数据的内联脚本一律不动。
@@ -115,7 +115,7 @@ def prime_assets():
         ext_assets(it["name"], it["html"])
     try:
         with open(os.path.join(BASE, "chat.html"), encoding="utf-8") as f:
-            ext_assets("chat", f.read())
+            ext_assets("chat", f.read().replace("?v=20261207logo", "?v=" + ICON_V))
     except Exception:
         pass
 
@@ -200,9 +200,9 @@ def pwa_head(page_css=True):
     """页头的 PWA 标签：主屏幕上的名字跟「系统设置」里的简称，改了立即生效。
     page_css=False：播放器宿主页（顶层外壳，只有 iframe + 播放器）不带工作记录 / 日历的样式，少 3 个阻塞渲染的请求（2026-11-29）。"""
     return ('<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0f766e">'
-            '<link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=20261207logo"><link rel="icon" type="image/png" href="/static/favicon.png?v=20261207logo">'
+            '<link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=' + ICON_V + '"><link rel="icon" type="image/png" href="/static/favicon.png?v=' + ICON_V + '">'
             + (PAGE_CSS_TAGS if page_css else '') +
-            '<link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=20261207logo">'
+            '<link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=' + ICON_V + '">'
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
             '<meta name="apple-mobile-web-app-title" content="' + esc_attr(app_short()) + '"><meta name="apple-mobile-web-app-status-bar-style" content="default">'
             '<script>if("serviceWorker" in navigator&&window.top===window)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));if(window.top===window&&navigator.clearAppBadge){const cb=()=>{if(document.visibilityState==="visible")navigator.clearAppBadge().catch(()=>{})};addEventListener("load",cb);document.addEventListener("visibilitychange",cb)}'
@@ -346,7 +346,7 @@ def topbar_html(mode, view):
     wx = (f'<span class="pill">{WX_ICON.get(w.get("code", 0), "☀️")} {esc(city_name())} <b>{w["temp"]}°</b></span>' if w
           else f'<span class="pill">{esc(city_name())} 天气未取到</span>')
     macro = "".join(ext.safe_render(it["render"]) for it in ext.items("topbar"))   # 插件包的顶栏小标（如汇率、数据源状态）
-    return (f'<header class="topbar wb-glass"><h1><img class="tb-logo" src="/static/logo.svg?v=20261207logo" alt="">{esc(title)}</h1><div class="strip">{macro}'
+    return (f'<header class="topbar wb-glass"><h1><img class="tb-logo" src="/static/logo.svg?v={ICON_V}" alt="">{esc(title)}</h1><div class="strip">{macro}'
             f'<span class="pill clk"><b id="topClock">--:--</b><span class="hide-m">{today.month}月{today.day}日 周{"一二三四五六日"[today.weekday()]}'
             + (f' · {esc(lunar)}' if lunar else "") + '</span></span>'
             f'{wx}{fest_pill}<a class="pill" id="sysPill" href="/#sys"><span class="dot"></span><span class="st-t">检查中</span></a></div>'

@@ -2005,7 +2005,7 @@ from wbcore.views_shell import change_password_html, login_html, render_player_h
 from wbcore import legal as _legal  # noqa: E402
 from wbcore import changes as _changes  # noqa: E402
 from wbcore.weather import city_search, get_weather, qweather_save, qweather_test
-from wbcore.util import bj_today, user_today, user_tz_label  # noqa: F401  bj_today 保留兼容
+from wbcore.util import ICON_V, bj_today, user_today, user_tz_label  # noqa: F401  bj_today 保留兼容
 from wbcore.sysconf import system_info, system_save
 from wbcore import navpins as _navpins  # noqa: E402
 from wbcore import playerstate as _pstate  # noqa: E402

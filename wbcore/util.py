@@ -11,6 +11,26 @@ def esc(s):
     return str(s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+
+# 图标版本号：按 static 下 6 个图标文件的内容自动算（启动时一次），换图后版本自动变，页面里的图标链接跟着变，
+# 浏览器 / PWA 不会再拿一天缓存里的旧图；读文件失败退回固定值（2026-12-07）。
+_ICON_FILES = ("logo.svg", "favicon.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png")
+
+
+def icon_version():
+    h = hashlib.sha1()
+    d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
+    try:
+        for n in _ICON_FILES:
+            with open(os.path.join(d, n), "rb") as f:
+                h.update(n.encode() + b"\0" + f.read())
+        return h.hexdigest()[:10]
+    except Exception:
+        return "20261207logo"
+
+
+ICON_V = icon_version()
+
 def esc_attr(s):
     """放进双引号/单引号属性值里用（esc 不转引号，老代码保持不变）。"""
     return esc(s).replace('"', "&quot;").replace("'", "&#39;")
