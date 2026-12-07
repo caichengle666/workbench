@@ -21,17 +21,17 @@ def pwa_manifest():
     return json.dumps({
         "name": app_title(), "short_name": app_short(), "id": "/", "start_url": "/", "scope": "/", "display": "standalone",
         "background_color": "#f4f6f9", "theme_color": "#0f766e", "lang": "zh-CN",
-        "icons": [{"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
-                  {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
-                  {"src": "/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
-        "shortcuts": [dict(x, icons=[{"src": "/static/icon-192.png", "sizes": "192x192"}]) for x in sc],
+        "icons": [{"src": "/static/icon-192.png?v=20261207logo", "sizes": "192x192", "type": "image/png"},
+                  {"src": "/static/icon-512.png?v=20261207logo", "sizes": "512x512", "type": "image/png"},
+                  {"src": "/static/icon-maskable-512.png?v=20261207logo", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
+        "shortcuts": [dict(x, icons=[{"src": "/static/icon-192.png?v=20261207logo", "sizes": "192x192"}]) for x in sc],
     }, ensure_ascii=False)
-PWA_SW = """const OFF='<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>离线</title><body style="font:15px -apple-system,sans-serif;display:grid;place-items:center;height:100vh;margin:0;color:#64748b;background:#f4f6f9"><div style="text-align:center"><img src="/static/icon-192.png" width=64 style="border-radius:14px"><p>连不上工作台，检查网络后下拉刷新</p></div>';
+PWA_SW = """const OFF='<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>离线</title><body style="font:15px -apple-system,sans-serif;display:grid;place-items:center;height:100vh;margin:0;color:#64748b;background:#f4f6f9"><div style="text-align:center"><img src="/static/icon-192.png?v=20261207logo" width=64 style="border-radius:14px"><p>连不上工作台，检查网络后下拉刷新</p></div>';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open('wbp-v1').then(c=>c.addAll(['/static/icon-192.png'])))});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{if(e.request.mode!=='navigate'||e.request.destination!=='document')return;e.respondWith(fetch(e.request).catch(()=>new Response(OFF,{headers:{'Content-Type':'text/html; charset=utf-8'}})))});
 self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(x){d={body:e.data?e.data.text():''}}
-const n=self.registration.showNotification(d.title||'工作台',{body:d.body||'',tag:d.tag||'wb',renotify:true,icon:'/static/icon-192.png',badge:'/static/icon-192.png',timestamp:(d.ts||0)*1000||Date.now(),data:{url:(typeof d.url==='string'&&d.url.charAt(0)==='/')?d.url:'/'}});
+const n=self.registration.showNotification(d.title||'工作台',{body:d.body||'',tag:d.tag||'wb',renotify:true,icon:'/static/icon-192.png?v=20261207logo',badge:'/static/icon-192.png?v=20261207logo',timestamp:(d.ts||0)*1000||Date.now(),data:{url:(typeof d.url==='string'&&d.url.charAt(0)==='/')?d.url:'/'}});
 const b=(self.navigator&&self.navigator.setAppBadge)?self.navigator.setAppBadge().catch(()=>{}):Promise.resolve();
 e.waitUntil(Promise.all([n,b]))});
 self.addEventListener('notificationclick',e=>{e.notification.close();const url=new URL((e.notification.data&&e.notification.data.url)||'/',self.location.origin).href;
@@ -200,9 +200,9 @@ def pwa_head(page_css=True):
     """页头的 PWA 标签：主屏幕上的名字跟「系统设置」里的简称，改了立即生效。
     page_css=False：播放器宿主页（顶层外壳，只有 iframe + 播放器）不带工作记录 / 日历的样式，少 3 个阻塞渲染的请求（2026-11-29）。"""
     return ('<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0f766e">'
-            '<link rel="icon" type="image/svg+xml" href="/static/logo.svg"><link rel="icon" type="image/png" href="/static/favicon.png">'
+            '<link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=20261207logo"><link rel="icon" type="image/png" href="/static/favicon.png?v=20261207logo">'
             + (PAGE_CSS_TAGS if page_css else '') +
-            '<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">'
+            '<link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=20261207logo">'
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
             '<meta name="apple-mobile-web-app-title" content="' + esc_attr(app_short()) + '"><meta name="apple-mobile-web-app-status-bar-style" content="default">'
             '<script>if("serviceWorker" in navigator&&window.top===window)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));if(window.top===window&&navigator.clearAppBadge){const cb=()=>{if(document.visibilityState==="visible")navigator.clearAppBadge().catch(()=>{})};addEventListener("load",cb);document.addEventListener("visibilitychange",cb)}'
@@ -346,7 +346,7 @@ def topbar_html(mode, view):
     wx = (f'<span class="pill">{WX_ICON.get(w.get("code", 0), "☀️")} {esc(city_name())} <b>{w["temp"]}°</b></span>' if w
           else f'<span class="pill">{esc(city_name())} 天气未取到</span>')
     macro = "".join(ext.safe_render(it["render"]) for it in ext.items("topbar"))   # 插件包的顶栏小标（如汇率、数据源状态）
-    return (f'<header class="topbar wb-glass"><h1><img class="tb-logo" src="/static/logo.svg" alt="">{esc(title)}</h1><div class="strip">{macro}'
+    return (f'<header class="topbar wb-glass"><h1><img class="tb-logo" src="/static/logo.svg?v=20261207logo" alt="">{esc(title)}</h1><div class="strip">{macro}'
             f'<span class="pill clk"><b id="topClock">--:--</b><span class="hide-m">{today.month}月{today.day}日 周{"一二三四五六日"[today.weekday()]}'
             + (f' · {esc(lunar)}' if lunar else "") + '</span></span>'
             f'{wx}{fest_pill}<a class="pill" id="sysPill" href="/#sys"><span class="dot"></span><span class="st-t">检查中</span></a></div>'
