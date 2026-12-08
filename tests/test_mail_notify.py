@@ -427,12 +427,19 @@ class FastSyncTest(NotifyBase):
         ok, msg, n = sync._sync_one(a["id"], False)
         self.assertTrue(ok, msg)
         self.assertEqual(n, 1)
-        self.assertEqual([c[0] for c in CM["calls"]], ["/api/email/list"], "后台定时同步：令牌、地址列表都用缓存，只 1 个请求")
+        self.assertEqual([c[0] for c in CM["calls"]], ["/api/email/latest"],
+                         "后台定时同步：令牌、地址列表都用缓存，只 1 个增量请求（2026-12-08）")
+        self.assertEqual(CM["calls"][0][1]["emailId"], "1", "游标 = 见过的最大 emailId")
         self.assertEqual(CM["logins"], logins)
         CM["calls"][:] = []
+        ok, msg, n = sync._sync_one(a["id"], False)
+        self.assertEqual((ok, n), (True, 0))
+        self.assertEqual([c[0] for c in CM["calls"]], ["/api/email/latest"])
+        self.assertEqual(CM["calls"][0][1]["emailId"], "2")
+        CM["calls"][:] = []
         sync._sync_one(a["id"], True)
-        self.assertEqual([c[0] for c in CM["calls"]], ["/api/account/list", "/api/email/list"], "立即同步不用地址缓存")
-        # 「所有地址」被拒降级后，30 分钟内快速同步不再先试 allEmail
+        self.assertEqual([c[0] for c in CM["calls"]], ["/api/account/list", "/api/email/list"], "立即同步不用地址缓存、走完整翻页")
+        # 「所有地址」被拒降级后，30 分钟内快速同步不再先试 allEmail（按 user 走增量）
         st, r = self.js("POST", "/api/mail/account/save", {"id": a["id"], "kind": "cloudmail", "base": self.cm_base,
                                                           "user": "me@cm.example", "cm_all": True})
         self.assertEqual(st, 200, r)
@@ -441,21 +448,61 @@ class FastSyncTest(NotifyBase):
         CM["calls"][:] = []
         ok, msg, n = sync._sync_one(a["id"], False)
         self.assertTrue(ok, msg)
-        self.assertEqual([c[0] for c in CM["calls"]], ["/api/email/list"])
+        self.assertEqual([c[0] for c in CM["calls"]], ["/api/email/latest"])
+        self.assertEqual(CM["calls"][0][1]["allReceive"], "1")
         self.assertIn("权限", store.get_state(a["id"])["cm_note"], "降级提示保留")
-        # 到点了再试一次 allEmail
+        # 到点了再试一次 allEmail（走完整翻页）
         s = store.get_state(a["id"])
         s["cm_all_try"] = int(time.time()) - cm_src.ALL_RETRY - 5
         store.put_state(a["id"], s)
         CM["calls"][:] = []
         sync._sync_one(a["id"], False)
         self.assertEqual([c[0] for c in CM["calls"]], ["/api/allEmail/list", "/api/email/list"])
-        # 管理员：all 模式也是 1 个请求
+        # 管理员：all 模式也是 1 个增量请求
         CM["users"]["me@cm.example"]["admin"] = True
         sync._sync_one(a["id"], True)
         CM["calls"][:] = []
         sync._sync_one(a["id"], False)
-        self.assertEqual([c[0] for c in CM["calls"]], ["/api/allEmail/list"])
+        self.assertEqual([c[0] for c in CM["calls"]], ["/api/allEmail/latest"])
+
+    def test_quick_latest_unread_and_fallbacks(self):
+        a = self.ready_cm()
+        aid = a["id"]
+        # 到点：增量之外另取一页摘要（full=0）同步已读状态
+        CM["emails"][0]["unread"] = 1
+        s = store.get_state(aid)
+        s["cm_unread_at"] = int(time.time()) - cm_src.UNREAD_TTL - 5
+        store.put_state(aid, s)
+        CM["calls"][:] = []
+        self.assertTrue(sync._sync_one(aid, False)[0])
+        self.assertEqual([c[0] for c in CM["calls"]], ["/api/email/latest", "/api/email/list"])
+        self.assertEqual(CM["calls"][1][1]["full"], "0", "已读同步只要摘要，不要全文")
+        rows = self.js("GET", "/api/mail/list?account=" + aid)[1]
+        items = rows.get("items") or rows.get("list") or []
+        if items:
+            self.assertFalse(items[0].get("unread"), "cloud-mail 上标了已读，工作台跟着变")
+        CM["calls"][:] = []
+        sync._sync_one(aid, False)
+        self.assertEqual([c[0] for c in CM["calls"]], ["/api/email/latest"], "10 分钟内不再取摘要")
+        # 新信满 50 封：退回完整翻页，一封不漏
+        for i in range(60):
+            cm_mail(100 + i, "批量 %d" % i, ago=5)
+        CM["calls"][:] = []
+        ok, msg, n = sync._sync_one(aid, False)
+        self.assertTrue(ok, msg)
+        self.assertEqual(n, 60)
+        self.assertEqual([c[0] for c in CM["calls"]][:2], ["/api/email/latest", "/api/email/list"])
+        # 老版本没有增量接口（404）：退回翻页，一天内不再试
+        CM["no_latest"] = True
+        cm_mail(200, "老版本新信", ago=5)
+        CM["calls"][:] = []
+        ok, msg, n = sync._sync_one(aid, False)
+        self.assertEqual((ok, n), (True, 1), msg)
+        self.assertEqual([c[0] for c in CM["calls"]], ["/api/email/latest", "/api/email/list"])
+        self.assertGreater(store.get_state(aid).get("cm_nolatest") or 0, 0)
+        CM["calls"][:] = []
+        sync._sync_one(aid, False)
+        self.assertEqual([c[0] for c in CM["calls"]], ["/api/email/list"])
 
     def test_syncctx_quick_default_false(self):
         self.assertFalse(SyncCtx().quick)

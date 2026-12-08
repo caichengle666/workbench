@@ -45,6 +45,14 @@
 - 快速轮询（2026-12-05，账号可设 15 / 30 / 60 秒）：后台定时同步（ctx.quick）尽量每次只发 1 个请求——令牌本来就缓存在内存；
   地址列表（/api/account/list）缓存 ADDR_TTL 秒；「全部邮件」被拒降级成 user 之后 ALL_RETRY 秒内不再先试 allEmail。
   用户点「立即同步」/ 测试（ctx.quick=False）一律不用缓存，照原来的顺序重新查。
+- 增量接口（2026-12-08，Cloudflare 免费版每次 CPU 上限 10 毫秒，原来每 15 秒拉 50 封全文、中位 35 毫秒，约 1.4% 被掐成 503）：
+  快速轮询且已回填完成时改调 cloud-mail 自带的「最新邮件」接口，只拿比 max_id 新的信，没新信时几乎不花 CPU——
+  GET {base}/api/email/latest?emailId=<max_id>&accountId=&allReceive=0|1   （one / user 模式）
+  GET {base}/api/allEmail/latest?emailId=<max_id>                         （all 模式）
+  -> data[]：emailId > max_id 的收件，按新到旧，最多 50 封，全字段（照 maillab/cloud-mail email-service.js latest /
+  allEmailLatest）。返回满 50 封（可能还有更多）、模式要变、到点该再试 allEmail、接口 404（老版本，NOLATEST_RETRY 秒内不再试）
+  或 403 时退回原来的翻页。已读状态：增量接口只带新信，所以每 UNREAD_TTL 秒另取一页摘要（full=0，不带正文）同步已读 / 未读。
+  用户点「立即同步」照旧走完整翻页。
 - 增量：记下见过的最大 emailId，按「新的在前」翻页直到碰到它；首次只回填 days 天 / max_msgs 封。
 - 只认 https（本机 127.0.0.1 / localhost 例外，给自测用）；不跟重定向；单个响应最大 16MB。
 """
@@ -70,6 +78,8 @@ _tok_lock = threading.Lock()
 ADDR_TTL = 600               # 快速轮询时地址列表缓存多久（秒）
 ALL_RETRY = 1800             # 快速轮询时「全部邮件」没权限 / 没有这个接口的结论保留多久（秒）再重试
 _addrs = {}                  # 账号 id -> (时间, base, email, 密码指纹, rows)：只在内存
+UNREAD_TTL = 600             # 走增量接口时，多久另取一页摘要同步已读状态（秒）
+NOLATEST_RETRY = 86400       # 增量接口 404（老版本 cloud-mail）后多久再试（秒）
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -301,12 +311,12 @@ class CloudMailSource(Source):
             return "这个 cloud-mail 版本没有「全部邮件」接口，只能显示登录用户自己名下的地址；升级 cloud-mail 后会自动显示全部"
         return None
 
-    def _page(self, mode, cm_aid, cursor):
+    def _page(self, mode, cm_aid, cursor, full=1):
         if mode == "all":
-            params = {"type": "receive", "size": PAGE, "timeSort": 0, "full": 1}
+            params = {"type": "receive", "size": PAGE, "timeSort": 0, "full": full}
             path = "/api/allEmail/list"
         else:
-            params = {"accountId": cm_aid, "type": 0, "size": PAGE, "timeSort": 0, "full": 1,
+            params = {"accountId": cm_aid, "type": 0, "size": PAGE, "timeSort": 0, "full": full,
                       "allReceive": 1 if mode == "user" else 0}
             path = "/api/email/list"
         if cursor is not None:
@@ -315,6 +325,68 @@ class CloudMailSource(Source):
         data = self.api("GET", path, params, expire=(401,) if mode == "all" else (401, 403)) or {}
         items = data.get("list") if isinstance(data, dict) else None
         return [x for x in (items or []) if isinstance(x, dict) and str(x.get("emailId", "")).isdigit()]
+
+    def _latest(self, mode, cm_aid, last):
+        """增量接口：只取 emailId > last 的收件（新到旧，最多 50 封）。"""
+        if mode == "all":
+            data = self.api("GET", "/api/allEmail/latest", {"emailId": last}, expire=(401,))
+        else:
+            data = self.api("GET", "/api/email/latest", {"emailId": last, "accountId": cm_aid,
+                                                        "allReceive": 1 if mode == "user" else 0})
+        if isinstance(data, dict):
+            data = data.get("list")
+        return [x for x in (data or []) if isinstance(x, dict) and str(x.get("emailId", "")).isdigit()]
+
+    def _quick_latest(self, state, want, cm_aid, ctx):
+        """快速轮询走增量接口。返回 (SyncResult 或 None, 要并进完整同步状态的字段)；None = 退回原来的翻页。"""
+        now = int(time.time())
+        mode = state.get("cm_mode")
+        last = int(state.get("max_id") or 0)
+        if not (state.get("done_initial") and last > 0 and mode in _RANK):
+            return None, {}
+        if 0 <= now - int(state.get("cm_nolatest") or 0) < NOLATEST_RETRY:
+            return None, {}
+        if mode == "all":
+            ok = want
+        elif mode == "user":
+            ok = (want and cm_aid is not None and bool(state.get("cm_note"))
+                  and 0 <= now - int(state.get("cm_all_try") or 0) < ALL_RETRY)
+        else:
+            ok = not want
+        if not ok or (mode != "all" and int(state.get("cm_account") or 0) != (cm_aid or 0)):
+            return None, {}
+        try:
+            items = self._latest(mode, cm_aid, last)
+        except SourceError as e:
+            code = getattr(e, "cm_code", None)
+            if code == 404:
+                return None, {"cm_nolatest": now}
+            if code == 403:
+                return None, {}
+            raise
+        if len(items) >= PAGE:   # 新信太多（可能还有更早的没返回）：照原来翻页补齐
+            return None, {}
+        out, unread, top = [], {}, last
+        for it in items:
+            eid = int(it["emailId"])
+            if eid <= last:
+                continue
+            top = max(top, eid)
+            unread[str(eid)] = str(it.get("unread")) == "0"
+            if it.get("isDel") or str(eid) in ctx.known_keys:
+                continue
+            out.append(self._unified(it))
+        ua = int(state.get("cm_unread_at") or 0)
+        if not (0 <= now - ua < UNREAD_TTL):
+            try:
+                for it in self._page(mode, cm_aid, None, full=0):
+                    unread.setdefault(str(int(it["emailId"])), str(it.get("unread")) == "0")
+                ua = now
+            except SourceError:
+                pass   # 已读状态下一轮再同步，不挡收新信
+        new_state = dict(state, max_id=top, cm_unread_at=ua, cm_nolatest=0)
+        new_state.pop("_sync", None)
+        return SyncResult(out, new_state, unread, None, reset=False, initial=False), {}
 
     def _first_page(self, want, cm_aid):
         """按设置取第一页，决定实际模式。返回 (mode, note, items)。"""
@@ -417,6 +489,11 @@ class CloudMailSource(Source):
         if not hit and not want:
             raise SourceError("config", "这个 cloud-mail 用户名下还没有邮箱地址")
         cm_aid = int(hit["accountId"]) if hit else None
+        extra = {}
+        if quick:
+            res, extra = self._quick_latest(state, want, cm_aid, ctx)
+            if res is not None:
+                return res
         all_try = int(state.get("cm_all_try") or 0)
         if (quick and want and cm_aid is not None and state.get("cm_mode") == "user" and state.get("cm_note")
                 and 0 <= time.time() - all_try < ALL_RETRY):
@@ -458,6 +535,7 @@ class CloudMailSource(Source):
                     stop = True
                     break
                 if str(eid) in ctx.known_keys and not reset:
+                    top = max(top, eid)   # 已存过的也算见过（2026-12-08：否则模式变宽后 max_id 停在 0，快速轮询用不上增量接口）
                     continue
                 out.append(self._unified(it))
                 top = max(top, eid)
@@ -473,7 +551,8 @@ class CloudMailSource(Source):
         new_state = {"cm_account": cm_aid or 0, "max_id": max(top, last),
                      "done_initial": (not cut) if initial else True,
                      "cm_mode": mode, "cm_want": "all" if want else "one", "cm_note": note[:300], "cm_own": own,
-                     "cm_all_try": all_try}
+                     "cm_all_try": all_try, "cm_unread_at": int(time.time()),
+                     "cm_nolatest": int(extra.get("cm_nolatest") or state.get("cm_nolatest") or 0)}
         if initial and cut:
             new_state["max_id"] = last   # 回填被打断：下一轮重来（已存的按 key 跳过）
         return SyncResult(out, new_state, unread, None, reset=reset, initial=initial)

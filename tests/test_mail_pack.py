@@ -203,7 +203,7 @@ class FakeIMAP(object):
 
 
 # ============================================================== 假 cloud-mail（本地 HTTP）
-CM = {"users": {}, "tokens": {}, "logins": 0, "emails": [], "atts": {}, "http401": False, "no_all_route": False, "calls": []}
+CM = {"users": {}, "tokens": {}, "logins": 0, "emails": [], "atts": {}, "http401": False, "no_all_route": False, "no_latest": False, "calls": []}
 
 
 class CMHandler(BaseHTTPRequestHandler):
@@ -272,6 +272,22 @@ class CMHandler(BaseHTTPRequestHandler):
             if q.get("emailId"):
                 rows = [e for e in rows if e["emailId"] < int(q["emailId"])]
             return self._j({"code": 200, "data": {"list": rows[:int(q.get("size") or 10)], "total": len(rows)}})
+        if u.path in ("/api/email/latest", "/api/allEmail/latest"):
+            # 2026-12-08 增量接口：emailId 比游标大的收件，新到旧，最多 50 封；老版本没有（HTTP 404）
+            if CM.get("no_latest"):
+                return self._j({"code": 404}, 404)
+            last = int(q.get("emailId") or 0)
+            if u.path == "/api/allEmail/latest":
+                if not CM["users"][who].get("admin"):
+                    return self._j({"code": 403, "message": "权限不足"})
+                rows = [e for e in CM["emails"] if e.get("type", 0) == 0]
+            else:
+                own = CM["users"][who].get("addrs")
+                mine = {i for i, _ in own} if own is not None else {1, 2}
+                acc = int(q["accountId"])
+                rows = [e for e in CM["emails"] if (e["accountId"] in mine if q.get("allReceive") == "1" else e["accountId"] == acc)]
+            rows = sorted([e for e in rows if e["emailId"] > last], key=lambda e: -e["emailId"])
+            return self._j({"code": 200, "data": rows[:50]})
         if u.path == "/api/email/list":
             acc = int(q["accountId"])
             own = CM["users"][who].get("addrs")
@@ -365,7 +381,7 @@ class Base(unittest.TestCase):
             store.drop_account(a["id"])
         store.save_settings({"agent_read": False, "cache_mb": 512})
         SERVERS.clear()
-        CM.update(users={}, tokens={}, logins=0, emails=[], atts={}, http401=False, no_all_route=False, calls=[])
+        CM.update(users={}, tokens={}, logins=0, emails=[], atts={}, http401=False, no_all_route=False, no_latest=False, calls=[])
         for k in list(cm_src._tokens):
             cm_src.forget_token(k)
         FakeIMAP.log[:] = []
