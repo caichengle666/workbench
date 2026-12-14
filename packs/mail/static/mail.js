@@ -188,8 +188,15 @@
     if (a.token === "reauth") { return "需要重新登录：" + (s.error || "Google 登录已失效"); }
     if (s.error) { return errText(s); }
     if (!a.has_secret) { return a.auth === "oauth" ? "还没用 Google 登录" : "还没填密码"; }
-    if (s.last_ok) { return "上次同步 " + when(s.last_ok) + (s.partial ? "（还在回填旧邮件）" : ""); }
+    if (s.last_ok) { return "上次同步 " + when(s.last_ok) + (s.partial ? "（还在回填旧邮件）" : "") + rtText(a); }
     return "等待第一次同步";
+  }
+  function rtText(a) {
+    var r = a.realtime || {};
+    if (r.state === "live") { return " · 实时推送已连接"; }
+    if (r.state === "fallback") { return " · 轮询兜底" + (r.note ? "（" + r.note + "）" : ""); }
+    if (r.state === "connecting") { return " · 实时连接中"; }
+    return "";
   }
   function renderAlerts() {
     var h = "";

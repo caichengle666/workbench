@@ -546,7 +546,7 @@ class ReaderPrivacyTest(NotifyBase):
     def test_static_and_settings_card(self):
         from packs.mail import views
         from wbcore import views_pages
-        self.assertEqual(views.ASSET_VER, "20261205mn1")
+        self.assertEqual(views.ASSET_VER, "20261214rt1")
         with open(os.path.join(str(REPO_ROOT), "packs", "mail", "static", "mail.js"), encoding="utf-8") as f:
             js = f.read()
         for k in ("wbmOtpCopy", "navigator.clipboard", "execCommand(\"copy\")", "已复制", "wbmFNotify", "fast_choices", "s15"):

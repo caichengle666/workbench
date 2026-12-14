@@ -47,6 +47,9 @@
 新邮件推到手机（2026-12-05，packs/mail/notify.py + otp.py）：账号字段 notify（off / code 只推验证码（默认）/ all），
      cloud-mail 账号字段 fast（15 / 30 / 60 秒，0 = 用分钟档 interval；旧 cloud-mail 账号 = 15 秒）；
      /api/mail/get 的 msg 多 otp（识别出的验证码，没有 = ""；只给浏览器页面，不进能力、事件、日志）
+实时收信（2026-12-14，packs/mail/realtime.py + wsclient.py）：cloud-mail 用它自带的 /realtime WebSocket、IMAP（含 Gmail）用 IDLE，
+     推送到了马上增量同步（再走上面的验证码推送）；轮询保留兜底（连着时放慢）。账号接口多 realtime：
+     {state: live / connecting / fallback / off, via: websocket / idle, label, note, since, last_event}
 首页卡片：pack:mail:unread（各账号合并的未读邮件；有待确认的 Agent 草稿时提示数量）
 """
 import re
@@ -58,7 +61,7 @@ import html as _html
 import json
 import secrets as _secrets
 
-from packs.mail import drafts, draftweb, notify, oauth, otp, provider, sanitize, sender, store, sync, trash, views, wizard
+from packs.mail import drafts, draftweb, notify, oauth, otp, provider, realtime, sanitize, sender, store, sync, trash, views, wizard
 from packs.mail.sources import SourceError, make, ERROR_LABEL
 from packs.mail.sources import imap as imap_src
 from packs.mail.sources import cloudmail as cm_src
@@ -298,6 +301,7 @@ def public_account(a, counts=None):
                      "error_kind": st.get("error_kind") or "", "error_label": ERROR_LABEL.get(st.get("error_kind") or "", ""),
                      "paused": st.get("paused") or "", "next_at": int(st.get("next_at") or 0),
                      "partial": bool(st.get("partial"))}
+    out["realtime"] = realtime.public(a)   # 实时收信状态（2026-12-14）：live 已连接 / connecting / fallback 轮询兜底 / off
     out["count"] = c
     out["send"] = sender.describe(a)   # {can_send, label, note}：发信方式（2026-12-02）
     if a.get("kind") == "cloudmail":
@@ -624,6 +628,7 @@ def api_save(h, p):
         sync.reschedule(a["id"], a)   # 改短了间隔：不用等原来排好的下一次（2026-12-05）
     if a.get("enabled"):
         sync.kick(force=[a["id"]] if (changed_login or cm_flip) else None)
+    sync.realtime_nudge()   # 改了服务器 / 密码 / 停用：实时连接按新配置重起或停掉（2026-12-14）
     h.send_json({"ok": True, "account": public_account(a, store.counts()), "accounts": _accounts_public()})
 
 
@@ -635,6 +640,7 @@ def api_delete(h, p):
         h.send_json({"ok": False, "msg": "这个账号已不存在"}, 404)
         return
     sync.cancel(aid)
+    realtime.stop(aid)   # 删账号：实时连接马上断开（2026-12-14）
     rt = store.get_oauth(aid).get("refresh_token") or ""
     store.drop_account(aid)
     drafts.drop_account(aid)   # 没发出的草稿留着（发件账号清空，可换一个账号发），已发送记录删掉

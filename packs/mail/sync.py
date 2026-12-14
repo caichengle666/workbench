@@ -9,10 +9,14 @@
 - 新邮件（非首次回填）写盘后发事件 mail.received（每轮每账号最多 EVENTS_MAX 个，新的在前）。
 - 删账号时 cancel(id)：正在跑的同步会尽快停下，写库前再确认账号还在。
 - 快速轮询（2026-12-05，用户定：cloud-mail 缩到 15 秒）：cloud-mail 账号可选 15 / 30 / 60 秒（账号字段 fast，秒；0 = 用分钟档
-  interval；旧 cloud-mail 账号没有这个字段 = 15 秒）。IMAP 没有秒级档（用户定：照旧轮询，不做 IDLE）。
+  interval；旧 cloud-mail 账号没有这个字段 = 15 秒）。IMAP 没有秒级档（用户定：照旧轮询；2026-12-14 起另有 IDLE 实时收信，见下）。
   refresh() 每分钟一次之外，另有一个后台线程每 FAST_TICK 秒 fast_tick()，只踢到期的快速账号；它靠 refresh() 的心跳判断
   本包还启用着（超过 BEAT_MAX 秒没心跳 = 包停用了，什么也不做）。同一账号仍由 _running 保证不并发。
   后台定时同步传 SyncCtx(quick=True)，来源可以用短期缓存少发请求（cloud-mail 每轮尽量 1 个请求）；「立即同步」不用缓存。
+- 实时收信（2026-12-14，用户定，见 realtime.py）：cloud-mail WebSocket / IMAP IDLE 推送到了就 wake(账号)——不等轮询，马上跑
+  一次后台同步（quick，cloud-mail 走增量接口），照常写库、发事件、推验证码；正在同步就记一笔（_again），跑完再补一次。
+  实时连着时 interval_s 放慢（cloud-mail 180 秒、IMAP 至少 15 分钟），断了恢复原间隔。快速调度线程每跳顺带 realtime.reconcile()
+  起 / 停连接；包停用（心跳断了或插件页关了）realtime.stop_all()。
 """
 import threading
 import time
@@ -37,6 +41,7 @@ _fast = {"beat": 0.0, "thread": None}
 _lock = threading.Lock()
 _running = {}          # 账号 id -> 开始时间
 _cancelled = set()
+_again = set()         # 同步中又来了实时推送：跑完再补一次（2026-12-14）
 _sem = threading.BoundedSemaphore(PARALLEL)
 _listeners = []        # fn(account_id, new_ids, initial)：pack 登记，用来发事件
 
@@ -49,6 +54,7 @@ def running(aid=None):
 def cancel(aid):
     with _lock:
         _cancelled.add(aid)
+        _again.discard(aid)
 
 
 def _is_cancelled(aid):
@@ -83,8 +89,8 @@ def fast_s(acct):
     return FAST_DEFAULT
 
 
-def interval_s(acct):
-    """实际同步间隔（秒）。"""
+def base_interval_s(acct):
+    """账号设置的同步间隔（秒），不看实时连接。"""
     f = fast_s(acct)
     if f:
         return max(FAST_MIN, f)
@@ -92,6 +98,16 @@ def interval_s(acct):
         return max(60, int(acct.get("interval") or 5) * 60)
     except (TypeError, ValueError):
         return 300
+
+
+def interval_s(acct):
+    """实际同步间隔（秒）：实时推送连着时放慢成兜底轮询（2026-12-14）。"""
+    base = base_interval_s(acct)
+    try:
+        from packs.mail import realtime
+        return max(base, realtime.live_interval(acct))
+    except Exception:
+        return base
 
 
 def reschedule(aid, acct=None):
@@ -118,12 +134,14 @@ def due(acct, now=None):
     return now >= float(st.get("next_at") or 0)
 
 
-def kick(force=None, fast_only=False):
+def kick(force=None, fast_only=False, only=None):
     """到点的（或 force 里点名的）账号各起一个同步线程。返回这次起了哪些账号。
-    fast_only（2026-12-05）：只看秒级档的账号（快速调度线程用）。"""
+    fast_only（2026-12-05）：只看秒级档的账号（快速调度线程用）。only（2026-12-14）：只看这些账号（实时推送用，不强制）。"""
     started = []
     for a in store.accounts():
         aid = a["id"]
+        if only is not None and aid not in only:
+            continue
         forced = bool(force) and aid in force
         if fast_only and not forced and not fast_s(a):
             continue
@@ -189,12 +207,60 @@ def keepalive(now=None):
     return started
 
 
+def wake(aid):
+    """实时推送说有新信（2026-12-14）：马上跑一次后台同步（quick），不等轮询。暂停 / 停用的账号不管；
+    正在同步就记下（_again），那一轮跑完再补一次。返回是否起了同步。"""
+    a = store.account(aid)
+    if not a or not a.get("enabled", True):
+        return False
+    with _lock:
+        if aid in _running:
+            _again.add(aid)
+            return False
+        st = store.get_state(aid)
+        cur = dict(st.get("_sync") or {})
+        if cur.get("paused"):
+            return False
+        cur["next_at"] = 0   # 在锁里改：这时不会有同步线程同时写游标
+        st["_sync"] = cur
+        store.put_state(aid, st)
+    return bool(kick(only=[aid]))
+
+
+def _pack_on():
+    try:
+        from wbcore.plugins import packs as _ext
+        return _ext.enabled("mail")
+    except Exception:
+        return True
+
+
+def _realtime(on):
+    try:
+        from packs.mail import realtime
+        if on:
+            realtime.reconcile()
+        else:
+            realtime.stop_all()
+    except Exception as e:
+        print("[mail] 实时连接调度出错：%r" % (e,), flush=True)
+
+
 def fast_tick(now=None):
-    """快速调度的一跳：本包还在（refresh 心跳没断）就踢到期的秒级账号。返回起了哪些账号。"""
+    """快速调度的一跳：本包还在（refresh 心跳没断）就踢到期的秒级账号。返回起了哪些账号。
+    顺带起 / 停实时连接（2026-12-14）：包停用了全部停掉。"""
     now = time.time() if now is None else now
-    if now - _fast["beat"] > BEAT_MAX:
+    if now - _fast["beat"] > BEAT_MAX or not _pack_on():
+        _realtime(False)
         return []
+    _realtime(True)
     return kick(fast_only=True)
+
+
+def realtime_nudge():
+    """改了 / 删了账号：包启用着就马上对一遍实时连接（不等下一跳）。"""
+    if time.time() - _fast["beat"] <= BEAT_MAX and _pack_on():
+        _realtime(True)
 
 
 def _fast_loop():
@@ -229,6 +295,7 @@ def refresh():
         kick()
     except Exception as e:
         print("[mail] 同步调度出错：%r" % (e,), flush=True)
+    _realtime(True)
     try:
         keepalive()
     except Exception as e:
@@ -274,6 +341,13 @@ def _run(aid, forced, inline=False):
         with _lock:
             _running.pop(aid, None)
             _cancelled.discard(aid)
+            again = aid in _again
+            _again.discard(aid)
+        if again:
+            try:
+                wake(aid)   # 同步期间又来了实时推送：补一次
+            except Exception as e:
+                print("[mail] 账号 %s 补同步出错：%r" % (aid, e), flush=True)
 
 
 def _sync_one(aid, forced):

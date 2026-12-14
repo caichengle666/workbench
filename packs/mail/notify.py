@@ -1,6 +1,7 @@
 """新邮件推到手机（2026-12-05，重点是验证码）：同步写盘后由 sync._listeners 调 on_new(账号, 新邮件 id, initial)。
 
 用户定：默认只推验证码邮件（识别到验证码才推）；cloud-mail 同步缩到 15 秒；IMAP 照旧轮询（不做 IDLE）。
+2026-12-14 起有实时收信（realtime.py：cloud-mail WebSocket、IMAP IDLE），推送到了马上同步，同样走这里。
 Agent 定（实现细节）：
 - 每账号通知方式 notify：off（不推）/ code（只推验证码，默认；旧账号没有这个字段 = code）/ all（全部新邮件）。
 - 只推：非首次回填 / 重建回填（initial）、收件箱（本包只同步 INBOX；cloud-mail 是收件）、收信时间在 WINDOW 秒内

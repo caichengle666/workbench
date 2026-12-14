@@ -38,6 +38,7 @@ from wbcore.plugins import events as events_mod
 from wbcore.plugins import handoff as handoff_mod
 from wbcore.plugins import packs as ext
 from packs.mail import mime, pack as mail_pack, sanitize, store, sync, views
+from packs.mail import realtime as mail_realtime
 from packs.mail.sources import cloudmail as cm_src
 from packs.mail.sources import imap as imap_src
 
@@ -345,6 +346,8 @@ class Base(unittest.TestCase):
         cls.cm_base = "http://127.0.0.1:%d" % cls.cm.server_port
         cls.imap_patch = patch.object(imaplib, "IMAP4_SSL", FakeIMAP)
         cls.imap_patch.start()
+        cls.rt_patch = patch.object(mail_realtime, "ENABLED", False)   # 实时连接（2026-12-14）只在 test_mail_realtime 里开
+        cls.rt_patch.start()
         cls.aid = chat_mod.CHAT_AGENTS[0][0]
         cls.aid2 = chat_mod.CHAT_AGENTS[1][0]
         cls._hist = {}
@@ -363,6 +366,8 @@ class Base(unittest.TestCase):
         cls.cm.shutdown()
         cls.cm.server_close()
         cls.imap_patch.stop()
+        cls.rt_patch.stop()
+        mail_realtime.stop_all()
         app._SESSIONS.pop(cls.token, None)
         for p, raw in cls._hist.items():
             if raw is None:
@@ -1207,7 +1212,7 @@ class RouteAuthTest(Base):
         st, hd, raw = self.req("GET", "/?mode=mail&_wb_player_frame=1", xwb=False)
         self.assertEqual(st, 200)
         html = raw.decode("utf-8")
-        self.assertEqual(views.ASSET_VER, "20261205mn1")
+        self.assertEqual(views.ASSET_VER, "20261214rt1")
         self.assertIn('id="wbmPChips"', html)
         self.assertIn("/static/mail.js?v=" + views.ASSET_VER, html)
         self.assertIn("/static/mail.css?v=" + views.ASSET_VER, html)
